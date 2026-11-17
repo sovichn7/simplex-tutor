@@ -77,10 +77,66 @@ Pivot 2: `x1` enters, `x3` leaves (row 1, theta = 30). Result (optimal):
   Slack variables are numbered after the original variables (e.g. `x1, x2` original, `x3, x4, x5` slacks).
   Filling in that first tableau is a step the app checks.
 
-### Two-phase method
-- The app also covers two-phase problems: constraints with `>=`, `=`, or a negative RHS,
-  where the slack variables don't give a starting basis. Students add surplus and artificial variables,
-  solve Phase 1 to drive the artificials to zero, then continue with Phase 2.
-- If Phase 1 ends with a positive objective value, the problem is infeasible.
-- TODO: get the textbook's two-phase example. We need its conventions for naming the artificial variables,
-  the layout of the Phase 1 objective row, and how the switch to Phase 2 is shown.
+### Two-phase method (from the textbook, Section 5.4, Examples 5.3–5.6)
+The app covers problems with `>=`, `=`, or negative-RHS constraints, where the slack variables
+don't give a starting basis. The textbook calls the artificial variables "temporary variables".
+
+**Phase I setup**, in this order (each step is one the student does and the app checks):
+1. Add a slack variable to every inequality constraint: `+x_s` for `<=`, `-x_s` for `>=`.
+   The book calls both kinds "slack". Equality constraints get no slack.
+   Slacks are numbered after the original variables, in constraint order.
+2. Multiply every constraint with a negative RHS by -1 (this also flips its slack's sign), so `b >= 0`.
+3. Add a temporary variable `y_j` (coefficient +1) to each constraint whose slack now has coefficient -1,
+   and to each constraint with no slack. Number them `y1, y2, ...` in constraint order.
+4. The Phase I objective is `min x0 = y1 + ... + yk`. The true objective is ignored for now.
+   Row 0 is `1, 0, ..., 0, -1, ..., -1 | 0` (-1 under each `y` column).
+5. The starting basis is all the `y_j` plus the slacks with coefficient +1.
+   Before pivoting, add each row that contains a `y` to row 0, so the basic variables' row-0 entries become 0.
+
+- **Column order:** `x0, x1..xn (original), slacks, y1..yk, RHS`.
+- **Phase I pivots** follow the same rules as regular simplex (largest positive row-0 entry, Bland's rule for ties).
+- **End of Phase I:** if the optimal `x0` is positive, the problem is **infeasible**. If it is 0,
+  continue to Phase II.
+
+**Phase II setup** (Example 5.6):
+1. Delete the `y` columns.
+2. Replace row 0 with the true objective: `x0 - c·x = 0`, i.e. `1, -c1, ..., -cn | 0`.
+3. Do row operations so every basic variable's row-0 entry is 0, then continue with regular simplex.
+
+- **Problem generator:** avoid problems where a `y` is still basic (at value 0) when Phase I ends.
+  The textbook doesn't cover that case.
+
+### Two-phase reference examples (use as engine tests)
+**Example 5.4** constraints: `3x1 + 4x2 = 100`, `5x1 - 6x2 + 7x3 >= 200`, `8x1 + 9x2 - 10x3 <= 300`,
+`-11x1 + 12x2 + 13x3 <= -400`, `14x1 + 15x2 - 16x3 >= -500`, `-17x1 - 18x2 + 19x3 = -600`.
+
+**Textbook erratum:** the book's equation 5.26 and tableaus 5.37/5.38 forget to flip the signs of `x1..x3`
+in row 4 when multiplying by -1. Correct row 4 is `11x1 - 12x2 - 13x3 - x6 + y3 = 400`.
+Our tests use the corrected values. Correct tableau after step 5
+(columns `x0 x1 x2 x3 x4 x5 x6 x7 y1 y2 y3 y4 | RHS`):
+```
+1   36   4  -25  -1  0  -1  0   0  0  0  0 | 1300
+0    3   4    0   0  0   0  0   1  0  0  0 |  100
+0    5  -6    7  -1  0   0  0   0  1  0  0 |  200
+0    8   9  -10   0  1   0  0   0  0  0  0 |  300
+0   11 -12  -13   0  0  -1  0   0  0  1  0 |  400
+0  -14 -15   16   0  0   0  1   0  0  0  0 |  500
+0   17  18  -19   0  0   0  0   0  0  0  1 |  600
+```
+(The book's row 0 reads `1 14 28 1 -1 0 -1 0 0 0 0 0 | 1300` because of the error.)
+
+**Example 5.6** (Phase II start), `c = (4, -2, 1, 2, 0)`. After deleting the `y` columns and replacing row 0
+(columns `x0 x1 x2 x3 x4 x5 | RHS`):
+```
+1  -4    2   -1   -2  0 |    0
+0   0  -18   -4    1  0 |    0
+0   1    8    1    0  0 | 11/2
+0   0    2   1/2   0  1 |    0
+```
+Add 4 × row 2 and 2 × row 1 to row 0. Result (already optimal for a min problem):
+```
+1   0   -2   -5    0  0 |   22
+0   0  -18   -4    1  0 |    0
+0   1    8    1    0  0 | 11/2
+0   0    2   1/2   0  1 |    0
+```
