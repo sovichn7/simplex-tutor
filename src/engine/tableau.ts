@@ -1,0 +1,174 @@
+// The simplex tableau and the core steps: choose entering, ratio test, pivot.
+// Follows the textbook conventions in CLAUDE.md:
+//   - column 0 is x0, the last entry of each row is the RHS
+//   - row 0 is the objective row (x0 - cx = 0), constraint rows are 1..m
+//   - entering: largest positive row-0 entry; leaving: minimum ratio; ties by Bland's rule
+
+import { Fraction, frac } from './fraction';
+
+export interface Tableau {
+  /** Variable names for each column, not including RHS. columns[0] is always "x0". */
+  readonly columns: readonly string[];
+  /** rows[0] is the objective row. Each row has columns.length + 1 entries (the last is the RHS). */
+  readonly rows: readonly (readonly Fraction[])[];
+}
+
+/** Build a tableau from plain numbers or strings like '0.5' or '11/2'. Handy for tests and examples. */
+export function makeTableau(columns: string[], rows: (number | string)[][]): Tableau {
+  for (const row of rows) {
+    if (row.length !== columns.length + 1) {
+      throw new Error(`Each row needs ${columns.length + 1} entries (one per column plus RHS)`);
+    }
+  }
+  return { columns, rows: rows.map((r) => r.map(frac)) };
+}
+
+export function rhsIndex(t: Tableau): number {
+  return t.columns.length;
+}
+
+/** Number of constraint rows (not counting row 0). */
+export function constraintCount(t: Tableau): number {
+  return t.rows.length - 1;
+}
+
+/**
+ * Which column is basic in each constraint row: the column that has a 1 in that row
+ * and 0 in every other constraint row. Returns one column index per row (index 0 is row 0, always x0).
+ * A row with no such column gets null.
+ */
+export function basicColumns(t: Tableau): (number | null)[] {
+  const result: (number | null)[] = [0];
+  for (let i = 1; i < t.rows.length; i++) {
+    let found: number | null = null;
+    for (let j = 1; j < t.columns.length && found === null; j++) {
+      if (!t.rows[i][j].equals(Fraction.ONE)) continue;
+      let isUnit = true;
+      for (let k = 1; k < t.rows.length; k++) {
+        if (k !== i && !t.rows[k][j].isZero()) {
+          isUnit = false;
+          break;
+        }
+      }
+      if (isUnit) found = j;
+    }
+    result.push(found);
+  }
+  return result;
+}
+
+/**
+ * The entering column: largest positive row-0 entry (x0 column excluded).
+ * Ties go to the lowest-index variable (Bland's rule). Returns null if no entry is positive (optimal).
+ */
+export function chooseEntering(t: Tableau): number | null {
+  let best: number | null = null;
+  for (let j = 1; j < t.columns.length; j++) {
+    const value = t.rows[0][j];
+    if (!value.isPositive()) continue;
+    // Strictly greater, so on a tie the earlier (lower-index) column stays.
+    if (best === null || value.compare(t.rows[0][best]) > 0) best = j;
+  }
+  return best;
+}
+
+export function isOptimal(t: Tableau): boolean {
+  return chooseEntering(t) === null;
+}
+
+export interface RatioEntry {
+  row: number;
+  /** RHS / column entry, or null if the column entry isn't positive (row is skipped). */
+  ratio: Fraction | null;
+}
+
+/** The ratio test for every constraint row, so the UI can show students each ratio. */
+export function ratios(t: Tableau, col: number): RatioEntry[] {
+  const rhs = rhsIndex(t);
+  const result: RatioEntry[] = [];
+  for (let i = 1; i < t.rows.length; i++) {
+    const a = t.rows[i][col];
+    result.push({ row: i, ratio: a.isPositive() ? t.rows[i][rhs].div(a) : null });
+  }
+  return result;
+}
+
+/**
+ * The leaving row: minimum ratio RHS / a over rows where a > 0.
+ * Ties go to the row whose basic variable has the lowest index (Bland's rule).
+ * Returns null if no entry in the column is positive (the problem is unbounded).
+ */
+export function chooseLeaving(t: Tableau, col: number): number | null {
+  const basics = basicColumns(t);
+  // If a row somehow has no basic variable, fall back to its row number for tie-breaking.
+  const tieKey = (row: number) => basics[row] ?? t.columns.length + row;
+  let bestRow: number | null = null;
+  let bestRatio: Fraction | null = null;
+  for (const { row, ratio } of ratios(t, col)) {
+    if (ratio === null) continue;
+    const cmp = bestRatio === null ? -1 : ratio.compare(bestRatio);
+    if (cmp < 0 || (cmp === 0 && tieKey(row) < tieKey(bestRow!))) {
+      bestRow = row;
+      bestRatio = ratio;
+    }
+  }
+  return bestRow;
+}
+
+/**
+ * Pivot on (row, col) and return a new tableau. The original isn't changed.
+ * Same order as the textbook: (1) divide the pivot row by the pivot value,
+ * (2) eliminate in row 0, (3) eliminate in the other rows, top to bottom.
+ */
+export function pivot(t: Tableau, row: number, col: number): Tableau {
+  const pivotValue = t.rows[row][col];
+  if (pivotValue.isZero()) throw new Error(`Can't pivot on a zero entry (row ${row}, ${t.columns[col]})`);
+
+  const rows = t.rows.map((r) => [...r]);
+  rows[row] = rows[row].map((v) => v.div(pivotValue));
+  for (let i = 0; i < rows.length; i++) {
+    if (i === row) continue;
+    const factor = rows[i][col];
+    if (factor.isZero()) continue;
+    rows[i] = rows[i].map((v, j) => v.sub(factor.mul(rows[row][j])));
+  }
+  return { columns: t.columns, rows };
+}
+
+/** The current basic solution, x_B = (x0, ...), listed in row order like the textbook. */
+export function basicSolution(t: Tableau): { name: string; value: Fraction }[] {
+  const rhs = rhsIndex(t);
+  return basicColumns(t).map((col, i) => ({
+    name: col === null ? '?' : t.columns[col],
+    value: t.rows[i][rhs],
+  }));
+}
+
+export interface PivotStep {
+  entering: number;
+  leaving: number;
+  before: Tableau;
+  after: Tableau;
+}
+
+export type SimplexResult =
+  | { status: 'optimal'; steps: PivotStep[]; final: Tableau }
+  | { status: 'unbounded'; steps: PivotStep[]; final: Tableau; enteringColumn: number };
+
+/** Run simplex to the end, recording every pivot. Used to build answer keys and check generated problems. */
+export function solve(t: Tableau, maxPivots = 100): SimplexResult {
+  const steps: PivotStep[] = [];
+  let current = t;
+  for (let n = 0; n < maxPivots; n++) {
+    const entering = chooseEntering(current);
+    if (entering === null) return { status: 'optimal', steps, final: current };
+    const leaving = chooseLeaving(current, entering);
+    if (leaving === null) {
+      return { status: 'unbounded', steps, final: current, enteringColumn: entering };
+    }
+    const next = pivot(current, leaving, entering);
+    steps.push({ entering, leaving, before: current, after: next });
+    current = next;
+  }
+  throw new Error(`Simplex did not finish within ${maxPivots} pivots`);
+}
