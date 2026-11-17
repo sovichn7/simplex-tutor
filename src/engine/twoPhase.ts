@@ -13,29 +13,14 @@
 //   3. Row operations so every basic variable's row-0 entry is 0
 
 import { Fraction } from './fraction';
-import { addSlacks, type EqualityForm, type LinearProgram } from './problem';
+import {
+  addSlacks,
+  makeRhsNonnegative,
+  rowsNeedingArtificial,
+  type EqualityForm,
+  type LinearProgram,
+} from './problem';
 import { basicColumns, columnValues, rhsIndex, solve, type SimplexResult, type Tableau } from './tableau';
-
-/** Step 2: multiply each row with a negative right-hand side by -1. */
-export function makeRhsNonnegative(eq: EqualityForm): { form: EqualityForm; flippedRows: number[] } {
-  const flippedRows: number[] = [];
-  const A = eq.A.map((row, i) => {
-    if (!eq.b[i].isNegative()) return row;
-    flippedRows.push(i);
-    return row.map((v) => v.neg());
-  });
-  const b = eq.b.map((v) => (v.isNegative() ? v.neg() : v));
-  return { form: { ...eq, A, b }, flippedRows };
-}
-
-/** Step 3: which constraint rows get a temporary variable y (slack is -1, or there is no slack). */
-export function rowsNeedingArtificial(eq: EqualityForm): number[] {
-  const rows: number[] = [];
-  eq.slackOf.forEach((slack, i) => {
-    if (slack === null || eq.A[i][slack].isNegative()) rows.push(i);
-  });
-  return rows;
-}
 
 export interface Phase1Setup {
   /** After step 1: slacks added. */
@@ -109,7 +94,13 @@ export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]
   const row0 = [Fraction.ONE, ...objective.map((c) => c.neg()), Fraction.ZERO];
   const beforeRow0Fix: Tableau = { columns, rows: [row0, ...constraintRows] };
 
-  const basics = basicColumns(beforeRow0Fix);
+  // Read the basis from the Phase I tableau (where basic columns have 0 in row 0), then map the
+  // column indices to the new tableau (which has the y columns removed).
+  const newIndex = new Map<number, number>();
+  phase1Final.columns.forEach((_, j) => {
+    if (keep[j]) newIndex.set(j, newIndex.size);
+  });
+  const basics = basicColumns(phase1Final).map((col) => (col === null ? null : (newIndex.get(col) ?? null)));
   const rowMultipliers = basics.map(() => Fraction.ZERO);
   let fixedRow0 = row0;
   basics.forEach((col, i) => {

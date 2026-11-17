@@ -104,10 +104,27 @@ describe('needsTwoPhase', () => {
   });
   it.each([
     ['a >= constraint', makeLP([1], [[[1], '>=', 1]])],
+    ['a >= constraint with RHS 0', makeLP([1], [[[1], '>=', 0]])],
     ['an = constraint', makeLP([1], [[[1], '=', 1]])],
-    ['a negative right-hand side', makeLP([1], [[[1], '<=', -1]])],
+    ['a <= constraint with a negative RHS', makeLP([1], [[[1], '<=', -1]])],
   ])('is true for %s', (_, lp) => {
     expect(needsTwoPhase(lp)).toBe(true);
+  });
+
+  it('is false for a >= constraint with a negative RHS (after flipping, its slack is +1)', () => {
+    expect(needsTwoPhase(makeLP([1], [[[-1], '>=', -5]]))).toBe(false);
+  });
+});
+
+describe('initialTableau with a flipped row', () => {
+  it('-x1 + x2 >= -5 becomes x1 - x2 + x3 = 5, with x3 basic', () => {
+    const lp = makeLP([-1, 0], [[[-1, 1], '>=', -5]]);
+    const t = initialTableau(lp);
+    expect(show(t)).toEqual([
+      ['1', '1', '0', '0', '0'],
+      ['0', '1', '-1', '1', '5'],
+    ]);
+    expect(basicColumns(t)).toEqual([0, 3]);
   });
 });
 

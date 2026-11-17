@@ -92,24 +92,49 @@ export function addSlacks(lp: LinearProgram): EqualityForm {
   };
 }
 
-/**
- * True if the slacks alone don't give a starting basis, so the problem needs the two-phase method:
- * any >= or = constraint, or any negative right-hand side.
- */
-export function needsTwoPhase(lp: LinearProgram): boolean {
-  return lp.constraints.some((c) => c.sense !== '<=' || c.rhs.isNegative());
+/** Multiply each row with a negative right-hand side by -1 (this also flips its slack's sign). */
+export function makeRhsNonnegative(eq: EqualityForm): { form: EqualityForm; flippedRows: number[] } {
+  const flippedRows: number[] = [];
+  const A = eq.A.map((row, i) => {
+    if (!eq.b[i].isNegative()) return row;
+    flippedRows.push(i);
+    return row.map((v) => v.neg());
+  });
+  const b = eq.b.map((v) => (v.isNegative() ? v.neg() : v));
+  return { form: { ...eq, A, b }, flippedRows };
 }
 
 /**
- * The first tableau for a problem with only <= constraints and b >= 0.
- * Row 0 is x0 - c·x = 0, i.e. (1, -c, 0 | 0). The slacks are the starting basis.
+ * Which constraint rows need a temporary variable y (after makeRhsNonnegative):
+ * rows whose slack has coefficient -1, and rows with no slack.
+ */
+export function rowsNeedingArtificial(eq: EqualityForm): number[] {
+  const rows: number[] = [];
+  eq.slackOf.forEach((slack, i) => {
+    if (slack === null || eq.A[i][slack].isNegative()) rows.push(i);
+  });
+  return rows;
+}
+
+/**
+ * True if the slacks don't give a starting basis, so the problem needs the two-phase method.
+ * That happens for any = constraint, a >= constraint with RHS >= 0, or a <= constraint with RHS < 0.
+ * (A >= constraint with a negative RHS is fine: after multiplying by -1 its slack is +1.)
+ */
+export function needsTwoPhase(lp: LinearProgram): boolean {
+  return rowsNeedingArtificial(makeRhsNonnegative(addSlacks(lp)).form).length > 0;
+}
+
+/**
+ * The first tableau when the slacks give a starting basis (no temporary variables needed).
+ * Row 0 is x0 - c·x = 0, i.e. (1, -c, 0 | 0). Rows with a negative RHS are multiplied by -1 first.
  * Two-phase problems are handled separately (Phase I setup).
  */
 export function initialTableau(lp: LinearProgram): Tableau {
   if (needsTwoPhase(lp)) {
-    throw new Error('This problem needs the two-phase method (it has >=, =, or a negative right-hand side)');
+    throw new Error('This problem needs the two-phase method (the slacks do not give a starting basis)');
   }
-  const eq = addSlacks(lp);
+  const eq = makeRhsNonnegative(addSlacks(lp)).form;
   const row0 = [Fraction.ONE, ...eq.objective.map((c) => c.neg()), Fraction.ZERO];
   const rows = eq.A.map((a, i) => [Fraction.ZERO, ...a, eq.b[i]]);
   return { columns: ['x0', ...eq.variables], rows: [row0, ...rows] };

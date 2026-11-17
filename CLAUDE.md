@@ -17,7 +17,8 @@ Later: a 2D graph that shows the algorithm moving from one extreme point to the 
 
 ## Rules
 - Use exact fractions for all math, never floating point. Student answers such as `2/3` must compare exactly.
-- Every engine function gets unit tests. Run `npm test` after changes and make sure the tests pass.
+- Every engine function gets unit tests. After changes, run `npm test` and `npm run build` and make sure both pass
+  (Vitest doesn't type-check; the build does).
 - Keep changes small: one feature at a time.
 - Student-facing text should be clear and encouraging. Wrong answers get specific feedback (which cell or row is wrong) without giving the answer away right away.
 

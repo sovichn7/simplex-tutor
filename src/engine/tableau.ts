@@ -35,13 +35,14 @@ export function constraintCount(t: Tableau): number {
 /**
  * Which column is basic in each constraint row: the column that has a 1 in that row
  * and 0 in every other constraint row. Returns one column index per row (index 0 is row 0, always x0).
- * A row with no such column gets null.
+ * If several columns qualify, one with a 0 in row 0 wins (a basic variable has reduced cost 0),
+ * then the lowest index. A row with no such column gets null.
  */
 export function basicColumns(t: Tableau): (number | null)[] {
   const result: (number | null)[] = [0];
   for (let i = 1; i < t.rows.length; i++) {
     let found: number | null = null;
-    for (let j = 1; j < t.columns.length && found === null; j++) {
+    for (let j = 1; j < t.columns.length; j++) {
       if (!t.rows[i][j].equals(Fraction.ONE)) continue;
       let isUnit = true;
       for (let k = 1; k < t.rows.length; k++) {
@@ -50,7 +51,12 @@ export function basicColumns(t: Tableau): (number | null)[] {
           break;
         }
       }
-      if (isUnit) found = j;
+      if (!isUnit) continue;
+      if (t.rows[0][j].isZero()) {
+        found = j;
+        break;
+      }
+      found ??= j;
     }
     result.push(found);
   }
