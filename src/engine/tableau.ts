@@ -144,6 +144,16 @@ export function basicSolution(t: Tableau): { name: string; value: Fraction }[] {
   }));
 }
 
+/** The value of every column's variable in the current basic solution (nonbasic variables are 0). */
+export function columnValues(t: Tableau): Fraction[] {
+  const rhs = rhsIndex(t);
+  const values = t.columns.map(() => Fraction.ZERO);
+  basicColumns(t).forEach((col, i) => {
+    if (col !== null) values[col] = t.rows[i][rhs];
+  });
+  return values;
+}
+
 export interface PivotStep {
   entering: number;
   leaving: number;
