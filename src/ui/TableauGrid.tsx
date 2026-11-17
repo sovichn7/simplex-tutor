@@ -2,8 +2,10 @@
 // can be clickable (for choosing entering/leaving variables or rows), and an extra column can be
 // added (for the ratio test).
 
+import { useContext } from 'react';
 import type { CellStatus } from '../engine/checker';
 import { isSkipValue } from './ratio';
+import { KIND_LABEL, OriginalVariablesContext, variableKind, type VariableKind } from './variableKinds';
 
 export type Status = CellStatus | 'should-skip' | 'should-not-skip' | null;
 
@@ -64,6 +66,13 @@ export function TableauGrid({
   const label = (i: number) => rowNumbers?.[i] ?? i;
   // The x0 column (if present) can't be picked as an entering variable.
   const firstPickable = columns[0] === 'x0' ? 1 : 0;
+  // Label and tint columns by kind (original / slack / temporary) when the page tells us how many
+  // original variables there are.
+  const originalCount = useContext(OriginalVariablesContext);
+  const kinds: (VariableKind | null)[] = headers.map((name, j) =>
+    originalCount === null || j === rhs ? null : variableKind(name, originalCount),
+  );
+  const kindClass = (j: number) => (kinds[j] ? `kind-${kinds[j]}` : '');
 
   return (
     <div className="tableau-scroll">
@@ -77,7 +86,7 @@ export function TableauGrid({
               return (
                 <th
                   key={name}
-                  className={[j === rhs ? 'rhs' : '', j === highlightCol ? 'col-hl' : ''].join(' ')}
+                  className={[j === rhs ? 'rhs' : '', j === highlightCol ? 'col-hl' : '', kindClass(j)].join(' ')}
                   scope="col"
                 >
                   {pickable ? (
@@ -92,6 +101,9 @@ export function TableauGrid({
                     </button>
                   ) : (
                     name
+                  )}
+                  {kinds[j] && kinds[j] !== 'objective' && (
+                    <span className="var-kind">{KIND_LABEL[kinds[j]!]}</span>
                   )}
                 </th>
               );
@@ -136,6 +148,7 @@ export function TableauGrid({
                     j === rhs ? 'rhs' : '',
                     j === highlightCol ? 'col-hl' : '',
                     i === highlightRow && j === highlightCol ? 'pivot-cell' : '',
+                    kindClass(j),
                     statusClass(statuses?.[i]?.[j]),
                   ].join(' ');
                   return (

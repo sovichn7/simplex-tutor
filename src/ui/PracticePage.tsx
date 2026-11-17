@@ -24,6 +24,7 @@ import {
 } from '../engine/tutor';
 import { isSkipValue } from './ratio';
 import { TableauGrid, type Status } from './TableauGrid';
+import { OriginalVariablesContext } from './variableKinds';
 
 interface Settings {
   kind: ProblemKind;
@@ -383,6 +384,7 @@ export function PracticePage() {
   const kindLabel = settings.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
   return (
+    <OriginalVariablesContext.Provider value={problem.lp.objective.length}>
     <main className="page">
       <header className="page-header">
         <h1>Simplex Tutor</h1>
@@ -585,6 +587,7 @@ export function PracticePage() {
         </section>
       )}
     </main>
+    </OriginalVariablesContext.Provider>
   );
 }
 

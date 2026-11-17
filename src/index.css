@@ -14,6 +14,10 @@
   --info: #7a5a00;
   --info-soft: #fff6db;
   --pivot: #e08a00;
+  --slack: #0f766e;
+  --slack-soft: #e6f6f4;
+  --temp: #9a5b00;
+  --temp-soft: #fdf1df;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
@@ -41,6 +45,10 @@
     --info: #f2c94c;
     --info-soft: #352c12;
     --pivot: #ffb347;
+    --slack: #5eead4;
+    --slack-soft: #15302d;
+    --temp: #fbbf6a;
+    --temp-soft: #33270f;
   }
 }
 
@@ -253,6 +261,31 @@ select:focus-visible {
 .tableau button.pick.picked {
   background: var(--accent);
   color: var(--accent-text);
+}
+
+/* Column kinds: original variables plain, slacks tinted teal, temporary (y) variables tinted amber.
+   Placed before the highlight rules so highlights still win. */
+.tableau .kind-slack {
+  background: var(--slack-soft);
+}
+.tableau .kind-temporary {
+  background: var(--temp-soft);
+}
+.tableau .var-kind {
+  display: block;
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.tableau .kind-slack .var-kind {
+  color: var(--slack);
+}
+.tableau .kind-temporary .var-kind {
+  color: var(--temp);
 }
 
 .tableau .col-hl {
