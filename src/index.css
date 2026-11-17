@@ -294,6 +294,33 @@ select:focus-visible {
   border-color: var(--accent);
 }
 
+/* ---------- ratio test ---------- */
+
+.ratio-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tableau .no-ratio {
+  display: inline-block;
+  min-width: 4.5rem;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+.tableau button.skip {
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--border);
+}
+.tableau button.skip[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
 /* ---------- history ---------- */
 
 .history details {

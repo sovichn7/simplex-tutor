@@ -22,6 +22,7 @@ import {
   tableauAsText,
   type TutorState,
 } from '../engine/tutor';
+import { isSkipValue } from './ratio';
 import { TableauGrid, type Status } from './TableauGrid';
 
 interface Settings {
@@ -484,6 +485,10 @@ export function PracticePage() {
                 statuses: ratioStatus,
                 onChange: (k, v) => {
                   setRatioInputs((r) => r.map((x, a) => (a === k ? v : x)));
+                  setRatioStatus((s) => s?.map((x, a) => (a === k ? null : x)));
+                },
+                onToggleSkip: (k) => {
+                  setRatioInputs((r) => r.map((x, a) => (a === k ? (isSkipValue(x) ? '' : '-') : x)));
                   setRatioStatus((s) => s?.map((x, a) => (a === k ? null : x)));
                 },
               }}

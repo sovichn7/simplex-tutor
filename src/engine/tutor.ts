@@ -407,7 +407,7 @@ export function instructions(state: TutorState): { title: string; text: string }
     case 'ratios':
       return {
         title: `${phase}Do the ratio test`,
-        text: `${t.columns[s.col]} enters. For each constraint row, write RHS ÷ the ${t.columns[s.col]} entry. Write "-" for rows where that entry isn't positive.`,
+        text: `${t.columns[s.col]} enters. For each constraint row, write RHS ÷ the ${t.columns[s.col]} entry. If that entry is zero or negative, the row has no ratio: click Skip for it.`,
       };
     case 'leaving':
       return {

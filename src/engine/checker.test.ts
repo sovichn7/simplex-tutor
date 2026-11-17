@@ -149,6 +149,16 @@ describe('checkRatios', () => {
   it('flags a wrong ratio and a row skipped by mistake', () => {
     const r = checkRatios(ex52, 2, ['200', '-', '25']);
     expect(r.rows.map((x) => x.status)).toEqual(['correct', 'should-not-skip', 'wrong']);
+    expect(r.messages[0]).toContain("Don't skip it");
+  });
+
+  it('asks to fill in a blank ratio instead of calling it skipped', () => {
+    const r = checkRatios(ex52, 2, ['200', '', '50']);
+    expect(r.messages[0]).toContain('Fill it in');
+  });
+
+  it('tells the student to skip a row with no ratio', () => {
+    expect(checkRatios(ex52, 1, ['200/3', '-250', '-']).messages[0]).toContain('has no ratio. Skip it.');
   });
 });
 

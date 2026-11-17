@@ -200,12 +200,16 @@ export function checkRatios(t: Tableau, col: number, entries: string[]): RatioCh
     if (ratio === null) {
       if (skipped) return { status: 'correct' as const, expected: null };
       messages.push(
-        `Row ${row}: its ${t.columns[col]} entry is ${t.rows[row][col]}, which isn't positive, so skip this row (write "-").`,
+        `Row ${row}: its ${t.columns[col]} entry is ${t.rows[row][col]}, which isn't positive, so this row has no ratio. Skip it.`,
       );
       return { status: 'should-skip' as const, expected: null };
     }
     if (skipped) {
-      messages.push(`Row ${row}: its ${t.columns[col]} entry is positive, so this row needs a ratio.`);
+      messages.push(
+        text === ''
+          ? `Row ${row}: its ${t.columns[col]} entry is positive, so this row needs a ratio. Fill it in.`
+          : `Row ${row}: its ${t.columns[col]} entry is positive, so this row does have a ratio. Don't skip it.`,
+      );
       return { status: 'should-not-skip' as const, expected: ratio };
     }
     const result = checkCell(entries[k], ratio);

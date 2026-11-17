@@ -3,6 +3,7 @@
 // added (for the ratio test).
 
 import type { CellStatus } from '../engine/checker';
+import { isSkipValue } from './ratio';
 
 export type Status = CellStatus | 'should-skip' | 'should-not-skip' | null;
 
@@ -13,6 +14,8 @@ export interface ExtraColumn {
   /** Leave out to show the values read-only. */
   onChange?: (k: number, value: string) => void;
   statuses?: Status[];
+  /** If given, each row gets a Skip button (for rows with no ratio). A skipped row has the value '-'. */
+  onToggleSkip?: (k: number) => void;
 }
 
 interface Props {
@@ -135,18 +138,7 @@ export function TableauGrid({
                 })}
                 {extraColumn && (
                   <td className={`extra ${statusClass(i > 0 ? extraColumn.statuses?.[i - 1] : null)}`}>
-                    {i > 0 &&
-                      (extraColumn.onChange ? (
-                        <input
-                          value={extraColumn.values[i - 1]}
-                          onChange={(e) => extraColumn.onChange?.(i - 1, e.target.value)}
-                          aria-label={`Row ${label(i)}, ${extraColumn.header}`}
-                          autoComplete="off"
-                          spellCheck={false}
-                        />
-                      ) : (
-                        extraColumn.values[i - 1]
-                      ))}
+                    {i > 0 && <ExtraCell column={extraColumn} k={i - 1} rowLabel={label(i)} />}
                   </td>
                 )}
               </tr>
@@ -155,5 +147,40 @@ export function TableauGrid({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** One cell of the extra (ratio) column: read-only text, or an input with an optional Skip button. */
+function ExtraCell({ column, k, rowLabel }: { column: ExtraColumn; k: number; rowLabel: number }) {
+  const value = column.values[k];
+  const skipped = isSkipValue(value);
+  if (!column.onChange) {
+    return <>{skipped ? <span className="no-ratio">no ratio</span> : value}</>;
+  }
+  return (
+    <span className="ratio-cell">
+      {skipped ? (
+        <span className="no-ratio">no ratio</span>
+      ) : (
+        <input
+          value={value}
+          onChange={(e) => column.onChange?.(k, e.target.value)}
+          aria-label={`Row ${rowLabel}, ${column.header}`}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
+      {column.onToggleSkip && (
+        <button
+          type="button"
+          className="skip"
+          aria-pressed={skipped}
+          aria-label={skipped ? `Give row ${rowLabel} a ratio` : `Row ${rowLabel} has no ratio`}
+          onClick={() => column.onToggleSkip?.(k)}
+        >
+          {skipped ? 'Undo' : 'Skip'}
+        </button>
+      )}
+    </span>
   );
 }
