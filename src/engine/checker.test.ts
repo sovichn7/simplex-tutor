@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { makeTableau, pivot, type Tableau } from './tableau';
-import { checkEntering, checkLeaving, checkPivot, checkRatios, checkTableau } from './checker';
+import { makeLP } from './problem';
+import { phase1Setup } from './twoPhase';
+import {
+  checkArtificialRows,
+  checkEntering,
+  checkFlipRows,
+  checkLeaving,
+  checkPhase1End,
+  checkPivot,
+  checkRatios,
+  checkTableau,
+} from './checker';
 
 const cols = ['x0', 'x1', 'x2', 'x3', 'x4', 'x5'];
 // Example 5.2 initial tableau (5.13)
@@ -222,5 +233,61 @@ describe('checkPivot', () => {
     const grid = edit(asText(after), 2, 1, '7');
     const r = checkPivot(ex52, 3, 2, grid);
     expect(r.messages).toEqual(['Row 2 has a mistake in the x1 column.']);
+  });
+});
+
+describe('two-phase setup checks (Example 5.4)', () => {
+  const ex54 = makeLP([0, 0, 0], [
+    [[3, 4, 0], '=', 100],
+    [[5, -6, 7], '>=', 200],
+    [[8, 9, -10], '<=', 300],
+    [[-11, 12, 13], '<=', -400],
+    [[14, 15, -16], '>=', -500],
+    [[-17, -18, 19], '=', -600],
+  ]);
+  const setup = phase1Setup(ex54);
+
+  it('flip: rows 4, 5, 6 have negative right-hand sides', () => {
+    expect(checkFlipRows(setup.withSlacks, [3, 4, 5]).correct).toBe(true);
+    const r = checkFlipRows(setup.withSlacks, [3, 4, 0]);
+    expect(r.correct).toBe(false);
+    expect(r.messages).toEqual([
+      "Row 1's right-hand side is already 100, which isn't negative. Leave it as is.",
+      'Row 6 has a negative right-hand side (-600), so multiply it by -1.',
+    ]);
+  });
+
+  it('artificials: rows 1, 2, 4, 6 need a y', () => {
+    expect(checkArtificialRows(setup.nonnegative, [0, 1, 3, 5]).correct).toBe(true);
+    const r = checkArtificialRows(setup.nonnegative, [0, 1, 4]);
+    expect(r.messages).toEqual([
+      "Row 4's slack has coefficient -1, so it can't start in the basis. It needs a y.",
+      "Row 5's slack has coefficient +1, so it can start in the basis. It doesn't need a y.",
+      "Row 6 has no slack variable (it's an equality), so it needs a y.",
+    ]);
+  });
+
+  it('end of Phase I: x0 > 0 means infeasible, x0 = 0 means feasible', () => {
+    const positive = makeTableau(['x0', 'x1'], [
+      [1, -1, 3],
+      [0, 1, 2],
+    ]);
+    expect(checkPhase1End(positive, 'infeasible').correct).toBe(true);
+    expect(checkPhase1End(positive, 'feasible').message).toContain('x0 = 3');
+    const zero = makeTableau(['x0', 'x1'], [
+      [1, -1, 0],
+      [0, 1, 2],
+    ]);
+    expect(checkPhase1End(zero, 'feasible').correct).toBe(true);
+    expect(checkPhase1End(zero, 'infeasible').correct).toBe(false);
+  });
+
+  it('numbers rows from 1 when checking constraint rows only', () => {
+    const t = makeTableau(['x1', 'x2'], [
+      [1, 2, 4],
+      [3, 1, 6],
+    ]);
+    const r = checkTableau([['1', '2', '4'], ['3', '9', '6']], t, { firstRow: 1 });
+    expect(r.messages).toEqual(['Row 2 has a mistake in the x2 column.']);
   });
 });

@@ -5,6 +5,7 @@
 // Rows are numbered like the textbook: row 0 is the objective row, rows 1..m are constraints.
 
 import { Fraction } from './fraction';
+import { rowsNeedingArtificial, type EqualityForm } from './problem';
 import {
   basicColumns,
   chooseEntering,
@@ -55,8 +56,22 @@ function checkCell(text: string, expected: Fraction): CellResult {
 /**
  * Check a whole tableau the student filled in. `entries` has one string per cell, row by row,
  * with the RHS last, e.g. [['1', '-25', '40', '0', '0', '0', '0'], ...].
+ * Options: `firstRow` is the row number shown for entries[0] (use 1 for a grid of constraint rows only);
+ * `row0Note` is added when row 0 only has sign mistakes (null for none).
  */
-export function checkTableau(entries: string[][], expected: Tableau): TableauCheck {
+export interface CheckTableauOptions {
+  firstRow?: number;
+  row0Note?: string | null;
+}
+
+export const ROW0_NOTE = 'Row 0 comes from x0 - cx = 0, so a variable with cost c has entry -c.';
+export const PHASE1_ROW0_NOTE = 'In Phase I, row 0 comes from x0 - (y1 + ... + yk) = 0, so each y has entry -1.';
+
+export function checkTableau(
+  entries: string[][],
+  expected: Tableau,
+  { firstRow = 0, row0Note = ROW0_NOTE }: CheckTableauOptions = {},
+): TableauCheck {
   const width = expected.columns.length + 1;
   if (entries.length !== expected.rows.length || entries.some((r) => r.length !== width)) {
     throw new Error(`Expected ${expected.rows.length} rows of ${width} entries`);
@@ -73,7 +88,7 @@ export function checkTableau(entries: string[][], expected: Tableau): TableauChe
     row.forEach((c, j) => {
       if (c.status === 'invalid') {
         messages.push(
-          `Row ${i}, ${columnLabel(expected, j)}: "${entries[i][j].trim()}" isn't a number. ` +
+          `Row ${i + firstRow}, ${columnLabel(expected, j)}: "${entries[i][j].trim()}" isn't a number. ` +
             'Use a form like 3, -0.5, or 2/3.',
         );
       }
@@ -86,14 +101,16 @@ export function checkTableau(entries: string[][], expected: Tableau): TableauChe
     const wrong = row.map((c, j) => ({ c, j })).filter(({ c }) => c.status === 'wrong');
     if (wrong.length === 0) return;
     const where = listWords(wrong.map(({ j }) => columnLabel(expected, j)));
+    const rowNumber = i + firstRow;
     const allSignFlips = wrong.every(({ c }) => c.given!.equals(c.expected.neg()));
     if (allSignFlips) {
-      const extra =
-        i === 0 ? ' Row 0 comes from x0 - cx = 0, so a variable with cost c has entry -c.' : '';
-      messages.push(`Row ${i}: check the sign in the ${where} column${wrong.length > 1 ? 's' : ''}.${extra}`);
+      const extra = rowNumber === 0 && row0Note ? ` ${row0Note}` : '';
+      messages.push(
+        `Row ${rowNumber}: check the sign in the ${where} column${wrong.length > 1 ? 's' : ''}.${extra}`,
+      );
     } else {
       const noun = wrong.length > 1 ? `mistakes in the ${where} columns` : `a mistake in the ${where} column`;
-      messages.push(`Row ${i} has ${noun}.`);
+      messages.push(`Row ${rowNumber} has ${noun}.`);
     }
   });
 
@@ -270,9 +287,15 @@ export function checkLeaving(t: Tableau, col: number, choice: number | 'unbounde
  * Check the tableau the student wrote after pivoting on (row, col).
  * On top of the cell-by-cell check, it spots common pivot mistakes.
  */
-export function checkPivot(before: Tableau, row: number, col: number, entries: string[][]): TableauCheck {
+export function checkPivot(
+  before: Tableau,
+  row: number,
+  col: number,
+  entries: string[][],
+  options: CheckTableauOptions = {},
+): TableauCheck {
   const after = pivot(before, row, col);
-  const result = checkTableau(entries, after);
+  const result = checkTableau(entries, after, options);
   if (result.correct) return result;
 
   const hints: string[] = [];
@@ -299,4 +322,83 @@ export function checkPivot(before: Tableau, row: number, col: number, entries: s
     hints.push(`After the pivot, the ${before.columns[col]} column should be all 0s with a 1 in row ${row}.`);
   }
   return { ...result, messages: [...hints, ...result.messages] };
+}
+
+// ---------- two-phase setup: choosing rows ----------
+
+export interface RowsCheck {
+  correct: boolean;
+  messages: string[];
+}
+
+/** Compare a set of chosen constraint rows (0-based) to the expected set and explain each difference. */
+function checkRowSet(
+  selected: readonly number[],
+  expected: readonly number[],
+  count: number,
+  explainMissing: (i: number) => string,
+  explainExtra: (i: number) => string,
+  whenCorrect: string,
+): RowsCheck {
+  const chosen = new Set(selected);
+  const want = new Set(expected);
+  const messages: string[] = [];
+  for (let i = 0; i < count; i++) {
+    if (want.has(i) && !chosen.has(i)) messages.push(explainMissing(i));
+    if (!want.has(i) && chosen.has(i)) messages.push(explainExtra(i));
+  }
+  return messages.length === 0 ? { correct: true, messages: [whenCorrect] } : { correct: false, messages };
+}
+
+/** Phase I step 2: which rows get multiplied by -1. `eq` is the form after adding slacks. */
+export function checkFlipRows(eq: EqualityForm, selected: readonly number[]): RowsCheck {
+  const expected = eq.b.map((v, i) => (v.isNegative() ? i : -1)).filter((i) => i >= 0);
+  return checkRowSet(
+    selected,
+    expected,
+    eq.b.length,
+    (i) => `Row ${i + 1} has a negative right-hand side (${eq.b[i]}), so multiply it by -1.`,
+    (i) => `Row ${i + 1}'s right-hand side is already ${eq.b[i]}, which isn't negative. Leave it as is.`,
+    expected.length === 0
+      ? 'Right: no right-hand side is negative, so no row needs to be multiplied by -1.'
+      : 'Right: those are the rows with a negative right-hand side.',
+  );
+}
+
+/** Phase I step 3: which rows get a temporary variable y. `eq` is the form after flipping rows. */
+export function checkArtificialRows(eq: EqualityForm, selected: readonly number[]): RowsCheck {
+  const expected = rowsNeedingArtificial(eq);
+  return checkRowSet(
+    selected,
+    expected,
+    eq.b.length,
+    (i) =>
+      eq.slackOf[i] === null
+        ? `Row ${i + 1} has no slack variable (it's an equality), so it needs a y.`
+        : `Row ${i + 1}'s slack has coefficient -1, so it can't start in the basis. It needs a y.`,
+    (i) => `Row ${i + 1}'s slack has coefficient +1, so it can start in the basis. It doesn't need a y.`,
+    'Right: those rows have no slack or a slack with coefficient -1.',
+  );
+}
+
+// ---------- end of Phase I ----------
+
+/** Is the problem feasible, judging from the optimal Phase I tableau? */
+export function checkPhase1End(final: Tableau, choice: 'feasible' | 'infeasible'): ChoiceCheck {
+  const x0 = final.rows[0][rhsIndex(final)];
+  const feasible = x0.isZero();
+  if (choice === 'feasible') {
+    return feasible
+      ? { correct: true, message: 'Right: x0 = 0, so every y is 0 and we have a feasible starting point for Phase II.' }
+      : {
+          correct: false,
+          message: `Look at the RHS of row 0: x0 = ${x0}. Phase I couldn't drive the y's to 0.`,
+        };
+  }
+  return feasible
+    ? { correct: false, message: 'Look at the RHS of row 0: x0 = 0, so all the y\'s reached 0.' }
+    : {
+        correct: true,
+        message: `Right: the smallest possible x0 = y1 + ... + yk is ${x0} > 0, so no point satisfies every constraint. The problem is infeasible.`,
+      };
 }

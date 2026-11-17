@@ -187,6 +187,12 @@ select:focus-visible {
   border-color: var(--info);
 }
 
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .solution {
   margin-top: 12px;
   font-family: var(--mono);
@@ -237,9 +243,16 @@ select:focus-visible {
   border-left: 2px dashed var(--border);
 }
 /* Row 0 (the objective row) gets a line under it, like the textbook. */
-.tableau tbody tr:first-child td,
-.tableau tbody tr:first-child th {
+.tableau.has-objective tbody tr:first-child td,
+.tableau.has-objective tbody tr:first-child th {
   border-bottom: 2px solid var(--text);
+}
+.tableau .row-selected td {
+  background: var(--accent-soft);
+}
+.tableau button.pick.picked {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 .tableau .col-hl {

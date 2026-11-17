@@ -5,10 +5,14 @@ import {
   answerFor,
   instructions,
   startTutor,
+  startTwoPhaseTutor,
   submitEntering,
+  submitGrid,
   submitLeaving,
+  submitPhase1End,
   submitPivot,
   submitRatios,
+  submitRows,
   submitSetup,
   tableauAsText,
   type TutorState,
@@ -84,7 +88,7 @@ describe('working Example 5.2 step by step', () => {
 });
 
 /** Answer every step with answerFor until done. Returns the final state. */
-function autoSolve(s: TutorState, maxSteps = 100): TutorState {
+function autoSolve(s: TutorState, maxSteps = 200): TutorState {
   for (let n = 0; n < maxSteps; n++) {
     const a = answerFor(s);
     let r: { check: { correct: boolean }; next: TutorState };
@@ -92,7 +96,13 @@ function autoSolve(s: TutorState, maxSteps = 100): TutorState {
       case 'none':
         return s;
       case 'grid':
-        r = s.step.kind === 'setup' ? submitSetup(s, a.entries) : submitPivot(s, a.entries);
+        r = submitGrid(s, a.entries);
+        break;
+      case 'rows':
+        r = submitRows(s, a.rows);
+        break;
+      case 'phase1-end':
+        r = submitPhase1End(s, a.choice);
         break;
       case 'entering':
         r = submitEntering(s, a.choice);
@@ -130,5 +140,122 @@ describe('the "show answer" answers are always accepted', () => {
     const s = autoSolve(startTutor(p.lp));
     expect(s.step).toMatchObject({ kind: 'done', outcome: 'unbounded' });
     expect(instructions(s).title).toBe('Unbounded!');
+  });
+});
+
+describe('two-phase flow, worked by hand', () => {
+  // min x1 + x2 with x1 + 2x2 >= 4 and 3x1 + x2 >= 6. Optimum 2.8 at (1.6, 1.2).
+  const lp = makeLP([1, 1], [
+    [[1, 2], '>=', 4],
+    [[3, 1], '>=', 6],
+  ]);
+
+  it('walks every setup step in the textbook order', () => {
+    let s = startTwoPhaseTutor(lp);
+    expect(s.step.kind).toBe('slacks');
+
+    // Step 1: slacks (-x3, -x4 for the >= rows)
+    const wrongSlack = submitGrid(s, [
+      ['1', '2', '1', '0', '4'],
+      ['3', '1', '0', '-1', '6'],
+    ]);
+    expect(wrongSlack.check.correct).toBe(false);
+    expect(wrongSlack.check.messages[0]).toBe('Row 1: check the sign in the x3 column.');
+    s = submitGrid(s, [
+      ['1', '2', '-1', '0', '4'],
+      ['3', '1', '0', '-1', '6'],
+    ]).next;
+    expect(s.step.kind).toBe('flip');
+
+    // Step 2: no negative right-hand sides
+    const wrongFlip = submitRows(s, [0]);
+    expect(wrongFlip.check.correct).toBe(false);
+    expect(wrongFlip.check.messages[0]).toContain("isn't negative");
+    s = submitRows(s, []).next;
+    expect(s.step.kind).toBe('artificials');
+
+    // Step 3: both rows have slack -1, so both need a y
+    const missing = submitRows(s, [0]);
+    expect(missing.check.messages[0]).toContain('Row 2');
+    expect(missing.check.messages[0]).toContain('-1');
+    s = submitRows(s, [0, 1]).next;
+    expect(s.step.kind).toBe('phase1-tableau');
+
+    // Step 4: Phase I tableau, wrong sign on the y's in row 0 gets the Phase I note
+    const wrongRow0 = submitGrid(s, [
+      ['1', '0', '0', '0', '0', '1', '1', '0'],
+      ['0', '1', '2', '-1', '0', '1', '0', '4'],
+      ['0', '3', '1', '0', '-1', '0', '1', '6'],
+    ]);
+    expect(wrongRow0.check.messages[0]).toContain('each y has entry -1');
+    s = submitGrid(s, [
+      ['1', '0', '0', '0', '0', '-1', '-1', '0'],
+      ['0', '1', '2', '-1', '0', '1', '0', '4'],
+      ['0', '3', '1', '0', '-1', '0', '1', '6'],
+    ]).next;
+    expect(s.step.kind).toBe('phase1-row0');
+
+    // Step 5: add both y rows to row 0
+    s = submitGrid(s, [['1', '4', '3', '-1', '-1', '0', '0', '10']]).next;
+    expect(s.step.kind).toBe('entering');
+    expect(s.twoPhase!.phase).toBe(1);
+    expect(instructions(s).title).toBe('Phase I: Choose the entering variable');
+
+    // Phase I pivots, then Phase II
+    s = autoSolveUntil(s, 'phase1-end');
+    expect(submitPhase1End(s, 'infeasible').check.correct).toBe(false);
+    s = submitPhase1End(s, 'feasible').next;
+    expect(s.step.kind).toBe('phase2-row0');
+    expect(s.history.at(-1)!.label).toMatch(/^Phase I, after pivot \d+: /);
+
+    s = autoSolve(s);
+    expect(s.step).toEqual({ kind: 'done', outcome: 'optimal' });
+    expect(s.twoPhase!.phase).toBe(2);
+    expect(s.tableau.rows[0].at(-1)!.toString()).toBe('2.8');
+    expect(s.history.map((h) => h.label)).toContain('Phase II starting tableau');
+  });
+});
+
+/** Like autoSolve, but stops when the given step is reached. */
+function autoSolveUntil(s: TutorState, kind: TutorState['step']['kind']): TutorState {
+  for (let n = 0; n < 200 && s.step.kind !== kind; n++) {
+    const a = answerFor(s);
+    if (a.kind === 'grid') s = submitGrid(s, a.entries).next;
+    else if (a.kind === 'entering') s = submitEntering(s, a.choice).next;
+    else if (a.kind === 'ratios') s = submitRatios(s, a.entries).next;
+    else if (a.kind === 'leaving') s = submitLeaving(s, a.choice).next;
+    else if (a.kind === 'rows') s = submitRows(s, a.rows).next;
+    else if (a.kind === 'phase1-end') s = submitPhase1End(s, a.choice).next;
+    else break;
+  }
+  expect(s.step.kind).toBe(kind);
+  return s;
+}
+
+describe('two-phase "show answer" answers are always accepted', () => {
+  it.each(Array.from({ length: 20 }, (_, i) => i + 1))('generated optimal problem, seed %i', (seed) => {
+    const p = generateProblem({ kind: 'two-phase', constraints: 3 }, seed);
+    if (p.kind !== 'two-phase' || p.result.status !== 'optimal') throw new Error('expected optimal two-phase');
+    const s = autoSolve(startTwoPhaseTutor(p.lp));
+    expect(s.step).toEqual({ kind: 'done', outcome: 'optimal' });
+    expect(s.pivots).toBe(p.result.phase1.steps.length + p.result.phase2.steps.length);
+    expect(s.tableau.rows[0].at(-1)!.equals(p.result.phase2.final.rows[0].at(-1)!)).toBe(true);
+  });
+
+  it.each([1, 2, 3, 4, 5])('generated infeasible problem, seed %i', (seed) => {
+    const p = generateProblem({ kind: 'two-phase', outcome: 'infeasible', minPivots: 1, maxPivots: 4 }, seed);
+    const s = autoSolve(startTwoPhaseTutor(p.lp));
+    expect(s.step).toEqual({ kind: 'done', outcome: 'infeasible' });
+    expect(instructions(s).title).toBe('Infeasible!');
+  });
+
+  it('textbook Example 5.3 ends infeasible', () => {
+    const ex53 = makeLP([0, 0], [
+      [[2, 3], '<=', 4],
+      [[4, -5], '<=', -6],
+      [[-7, 8], '<=', -9],
+      [[10, 11], '=', 12],
+    ]);
+    expect(autoSolve(startTwoPhaseTutor(ex53)).step).toEqual({ kind: 'done', outcome: 'infeasible' });
   });
 });

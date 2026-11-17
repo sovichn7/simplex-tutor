@@ -1,6 +1,6 @@
 // A simplex tableau as a table. Cells can be read-only or editable, column headers and row labels
-// can be clickable (for choosing entering/leaving variables), and an extra column can be added
-// (for the ratio test).
+// can be clickable (for choosing entering/leaving variables or rows), and an extra column can be
+// added (for the ratio test).
 
 import type { CellStatus } from '../engine/checker';
 
@@ -23,9 +23,17 @@ interface Props {
   onChange?: (i: number, j: number, value: string) => void;
   statuses?: Status[][];
   highlightCol?: number;
+  /** Index into `values` of a highlighted row (e.g. the pivot row). */
   highlightRow?: number;
+  /** Indexes into `values` of selected rows (shown highlighted). */
+  selectedRows?: readonly number[];
   onPickColumn?: (j: number) => void;
+  /** Called with the index into `values`. Row 0 isn't clickable when `objectiveRow` is true. */
   onPickRow?: (i: number) => void;
+  /** Labels in the Row column. Defaults to 0, 1, 2, ... */
+  rowNumbers?: readonly number[];
+  /** Whether values[0] is the objective row (drawn with a line under it, not clickable). Default true. */
+  objectiveRow?: boolean;
   extraColumn?: ExtraColumn;
   caption?: string;
 }
@@ -40,23 +48,29 @@ export function TableauGrid({
   statuses,
   highlightCol,
   highlightRow,
+  selectedRows,
   onPickColumn,
   onPickRow,
+  rowNumbers,
+  objectiveRow = true,
   extraColumn,
   caption,
 }: Props) {
   const rhs = columns.length;
   const headers = [...columns, 'RHS'];
+  const label = (i: number) => rowNumbers?.[i] ?? i;
+  // The x0 column (if present) can't be picked as an entering variable.
+  const firstPickable = columns[0] === 'x0' ? 1 : 0;
 
   return (
     <div className="tableau-scroll">
-      <table className="tableau">
+      <table className={`tableau ${objectiveRow ? 'has-objective' : ''}`}>
         {caption && <caption>{caption}</caption>}
         <thead>
           <tr>
             <th className="row-label">Row</th>
             {headers.map((name, j) => {
-              const pickable = onPickColumn && j > 0 && j < rhs;
+              const pickable = onPickColumn && j >= firstPickable && j < rhs;
               return (
                 <th
                   key={name}
@@ -77,59 +91,67 @@ export function TableauGrid({
           </tr>
         </thead>
         <tbody>
-          {values.map((row, i) => (
-            <tr key={i} className={i === highlightRow ? 'row-hl' : ''}>
-              <th className="row-label" scope="row">
-                {onPickRow && i > 0 ? (
-                  <button type="button" className="pick" onClick={() => onPickRow(i)}>
-                    {i}
-                  </button>
-                ) : (
-                  i
-                )}
-              </th>
-              {row.map((value, j) => {
-                const cls = [
-                  j === rhs ? 'rhs' : '',
-                  j === highlightCol ? 'col-hl' : '',
-                  i === highlightRow && j === highlightCol ? 'pivot-cell' : '',
-                  statusClass(statuses?.[i]?.[j]),
-                ].join(' ');
-                return (
-                  <td key={j} className={cls}>
-                    {editable ? (
-                      <input
-                        value={value}
-                        onChange={(e) => onChange?.(i, j, e.target.value)}
-                        aria-label={`Row ${i}, ${headers[j]}`}
-                        autoComplete="off"
-                        spellCheck={false}
-                        inputMode="text"
-                      />
-                    ) : (
-                      value
-                    )}
+          {values.map((row, i) => {
+            const selected = selectedRows?.includes(i) ?? false;
+            const rowPickable = onPickRow && (!objectiveRow || i > 0);
+            return (
+              <tr key={i} className={[i === highlightRow ? 'row-hl' : '', selected ? 'row-selected' : ''].join(' ')}>
+                <th className="row-label" scope="row">
+                  {rowPickable ? (
+                    <button
+                      type="button"
+                      className={`pick ${selected ? 'picked' : ''}`}
+                      aria-pressed={selectedRows ? selected : undefined}
+                      onClick={() => onPickRow(i)}
+                    >
+                      {label(i)}
+                    </button>
+                  ) : (
+                    label(i)
+                  )}
+                </th>
+                {row.map((value, j) => {
+                  const cls = [
+                    j === rhs ? 'rhs' : '',
+                    j === highlightCol ? 'col-hl' : '',
+                    i === highlightRow && j === highlightCol ? 'pivot-cell' : '',
+                    statusClass(statuses?.[i]?.[j]),
+                  ].join(' ');
+                  return (
+                    <td key={j} className={cls}>
+                      {editable ? (
+                        <input
+                          value={value}
+                          onChange={(e) => onChange?.(i, j, e.target.value)}
+                          aria-label={`Row ${label(i)}, ${headers[j]}`}
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      ) : (
+                        value
+                      )}
+                    </td>
+                  );
+                })}
+                {extraColumn && (
+                  <td className={`extra ${statusClass(i > 0 ? extraColumn.statuses?.[i - 1] : null)}`}>
+                    {i > 0 &&
+                      (extraColumn.onChange ? (
+                        <input
+                          value={extraColumn.values[i - 1]}
+                          onChange={(e) => extraColumn.onChange?.(i - 1, e.target.value)}
+                          aria-label={`Row ${label(i)}, ${extraColumn.header}`}
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      ) : (
+                        extraColumn.values[i - 1]
+                      ))}
                   </td>
-                );
-              })}
-              {extraColumn && (
-                <td className={`extra ${statusClass(i > 0 ? extraColumn.statuses?.[i - 1] : null)}`}>
-                  {i > 0 &&
-                    (extraColumn.onChange ? (
-                      <input
-                        value={extraColumn.values[i - 1]}
-                        onChange={(e) => extraColumn.onChange?.(i - 1, e.target.value)}
-                        aria-label={`Row ${i}, ${extraColumn.header}`}
-                        autoComplete="off"
-                        spellCheck={false}
-                      />
-                    ) : (
-                      extraColumn.values[i - 1]
-                    ))}
-                </td>
-              )}
-            </tr>
-          ))}
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

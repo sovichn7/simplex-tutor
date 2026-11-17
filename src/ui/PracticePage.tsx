@@ -1,24 +1,31 @@
 // The practice screen: a generated problem, worked step by step with feedback.
+// Handles both regular problems and two-phase problems.
 
-import { useState, type FormEvent } from 'react';
-import { generateProblem } from '../engine/generator';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { generateProblem, type ProblemKind } from '../engine/generator';
 import { formatLP, type LinearProgram } from '../engine/problem';
-import { basicSolution, columnValues, ratios, rhsIndex } from '../engine/tableau';
+import { basicSolution, columnValues, ratios, rhsIndex, type Tableau } from '../engine/tableau';
 import {
   answerFor,
+  equalityAsTableau,
+  gridTarget,
   instructions,
+  isGridStep,
   startTutor,
+  startTwoPhaseTutor,
   submitEntering,
+  submitGrid,
   submitLeaving,
-  submitPivot,
+  submitPhase1End,
   submitRatios,
-  submitSetup,
+  submitRows,
   tableauAsText,
   type TutorState,
 } from '../engine/tutor';
 import { TableauGrid, type Status } from './TableauGrid';
 
 interface Settings {
+  kind: ProblemKind;
   variables: number;
   constraints: number;
 }
@@ -30,7 +37,7 @@ interface Problem {
 
 type Feedback = { tone: 'error' | 'success' | 'info'; messages: string[] } | null;
 
-// ---------- problem creation and the URL (so a problem can be shared: ?seed=123&v=2&c=3) ----------
+// ---------- problem creation and the URL (so a problem can be shared: ?seed=123&k=t&v=2&c=3) ----------
 
 function readUrl(): { settings: Settings; seed?: number } {
   const params = new URLSearchParams(window.location.search);
@@ -40,7 +47,11 @@ function readUrl(): { settings: Settings; seed?: number } {
   };
   const seed = Number(params.get('seed'));
   return {
-    settings: { variables: num('v', [2, 3], 2), constraints: num('c', [2, 3, 4], 3) },
+    settings: {
+      kind: params.get('k') === 't' ? 'two-phase' : 'standard',
+      variables: num('v', [2, 3], 2),
+      constraints: num('c', [2, 3, 4], 3),
+    },
     seed: Number.isInteger(seed) && seed > 0 ? seed : undefined,
   };
 }
@@ -48,29 +59,40 @@ function readUrl(): { settings: Settings; seed?: number } {
 function makeProblem(settings: Settings, seed?: number): Problem {
   const p = generateProblem(
     {
+      kind: settings.kind,
       variables: settings.variables,
       constraints: settings.constraints,
-      minPivots: settings.constraints === 2 ? 1 : 2,
+      minPivots: settings.kind === 'standard' && settings.constraints === 2 ? 1 : 2,
     },
     seed,
   );
   const url = new URL(window.location.href);
   url.searchParams.set('seed', String(p.seed));
+  url.searchParams.set('k', settings.kind === 'two-phase' ? 't' : 's');
   url.searchParams.set('v', String(settings.variables));
   url.searchParams.set('c', String(settings.constraints));
   window.history.replaceState(null, '', url);
   return { seed: p.seed, lp: p.lp };
 }
 
+const startFor = (settings: Settings, lp: LinearProgram) =>
+  settings.kind === 'two-phase' ? startTwoPhaseTutor(lp) : startTutor(lp);
+
 // ---------- helpers ----------
 
 const emptyGrid = (rows: number, cols: number) => Array.from({ length: rows }, () => Array<string>(cols).fill(''));
+const range = (from: number, count: number) => Array.from({ length: count }, (_, k) => from + k);
 
 function freshInputs(state: TutorState) {
-  const rows = state.tableau.rows.length;
-  const cols = state.tableau.columns.length + 1;
-  return { grid: emptyGrid(rows, cols), ratios: Array<string>(rows - 1).fill('') };
+  let grid: string[][] = [];
+  if (isGridStep(state.step)) {
+    const { expected } = gridTarget(state);
+    grid = emptyGrid(expected.rows.length, expected.columns.length + 1);
+  }
+  return { grid, ratios: Array<string>(state.tableau.rows.length - 1).fill('') };
 }
+
+const constraintRows = (t: Tableau): Tableau => ({ columns: t.columns, rows: t.rows.slice(1) });
 
 // ---------- the page ----------
 
@@ -78,7 +100,7 @@ export function PracticePage() {
   const [initial] = useState(() => {
     const { settings, seed } = readUrl();
     const problem = makeProblem(settings, seed);
-    return { settings, problem, tutor: startTutor(problem.lp) };
+    return { settings, problem, tutor: startFor(settings, problem.lp) };
   });
   const [settings, setSettings] = useState<Settings>(initial.settings);
   const [problem, setProblem] = useState<Problem>(initial.problem);
@@ -87,6 +109,7 @@ export function PracticePage() {
   const [gridStatus, setGridStatus] = useState<Status[][] | undefined>();
   const [ratioInputs, setRatioInputs] = useState<string[]>(() => freshInputs(initial.tutor).ratios);
   const [ratioStatus, setRatioStatus] = useState<Status[] | undefined>();
+  const [selectedRows, setSelectedRows] = useState<number[]>([]);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [lastSuccess, setLastSuccess] = useState<string | null>(null);
   const [canReveal, setCanReveal] = useState(false);
@@ -99,6 +122,7 @@ export function PracticePage() {
     setRatioInputs(inputs.ratios);
     setGridStatus(undefined);
     setRatioStatus(undefined);
+    setSelectedRows([]);
     setFeedback(null);
     setCanReveal(false);
     setLastSuccess(successMessage);
@@ -108,7 +132,7 @@ export function PracticePage() {
     const p = makeProblem(nextSettings);
     setSettings(nextSettings);
     setProblem(p);
-    goTo(startTutor(p.lp), null);
+    goTo(startFor(nextSettings, p.lp), null);
   }
 
   function wrong(messages: string[]) {
@@ -121,13 +145,19 @@ export function PracticePage() {
 
   function checkGrid(e: FormEvent) {
     e.preventDefault();
-    const r = tutor.step.kind === 'setup' ? submitSetup(tutor, grid) : submitPivot(tutor, grid);
+    const r = submitGrid(tutor, grid);
     if (r.check.correct) {
-      goTo(r.next, tutor.step.kind === 'setup' ? 'Correct! That is the initial tableau.' : 'Correct pivot!');
+      goTo(r.next, tutor.step.kind === 'pivot' ? 'Correct pivot!' : 'Correct!');
     } else {
       setGridStatus(r.check.cells.map((row) => row.map((c) => c.status)));
       wrong(r.check.messages);
     }
+  }
+
+  function checkRows() {
+    const r = submitRows(tutor, selectedRows);
+    if (r.check.correct) goTo(r.next, r.check.messages[0]);
+    else wrong(r.check.messages);
   }
 
   function pickEntering(choice: number | 'optimal') {
@@ -152,58 +182,204 @@ export function PracticePage() {
     else wrong([r.check.message]);
   }
 
+  function pickPhase1End(choice: 'feasible' | 'infeasible') {
+    const r = submitPhase1End(tutor, choice);
+    if (r.check.correct) goTo(r.next, r.check.message);
+    else wrong([r.check.message]);
+  }
+
   function reveal() {
     const a = answerFor(tutor);
     const t = tutor.tableau;
-    const filled = 'The answer is filled in. Look it over, then press Check.';
+    const info = (message: string) => setFeedback({ tone: 'info', messages: [message] });
     switch (a.kind) {
       case 'grid':
         setGrid(a.entries);
         setGridStatus(undefined);
-        setFeedback({ tone: 'info', messages: [filled] });
+        info('The answer is filled in. Look it over, then press Check.');
         break;
       case 'ratios':
         setRatioInputs(a.entries);
         setRatioStatus(undefined);
-        setFeedback({ tone: 'info', messages: [filled] });
+        info('The answer is filled in. Look it over, then press Check.');
+        break;
+      case 'rows':
+        setSelectedRows(a.rows);
+        info(
+          a.rows.length === 0
+            ? 'Answer: no rows. Clear your selection and press Check.'
+            : 'The answer is selected. Look it over, then press Check.',
+        );
         break;
       case 'entering':
-        setFeedback({
-          tone: 'info',
-          messages: [
-            a.choice === 'optimal'
-              ? 'Answer: the tableau is optimal.'
-              : `Answer: ${t.columns[a.choice]} enters. Click it to continue.`,
-          ],
-        });
+        info(
+          a.choice === 'optimal'
+            ? 'Answer: the tableau is optimal.'
+            : `Answer: ${t.columns[a.choice]} enters. Click it to continue.`,
+        );
         break;
       case 'leaving':
-        setFeedback({
-          tone: 'info',
-          messages: [
-            a.choice === 'unbounded' ? 'Answer: the problem is unbounded.' : `Answer: row ${a.choice}. Click it to continue.`,
-          ],
-        });
+        info(
+          a.choice === 'unbounded' ? 'Answer: the problem is unbounded.' : `Answer: row ${a.choice}. Click it to continue.`,
+        );
+        break;
+      case 'phase1-end':
+        info(`Answer: the problem is ${a.choice}.`);
         break;
     }
   }
 
-  // --- rendering ---
+  // --- rendering helpers ---
 
   const step = tutor.step;
   const t = tutor.tableau;
+  const tp = tutor.twoPhase;
   const info = instructions(tutor);
   const current = tableauAsText(t);
+  const m = problem.lp.constraints.length;
+
   const editGrid = (i: number, j: number, value: string) => {
     setGrid((g) => g.map((row, a) => (a === i ? row.map((v, b) => (b === j ? value : v)) : row)));
     setGridStatus((s) => s?.map((row, a) => (a === i ? row.map((v, b) => (b === j ? null : v)) : row)));
   };
+  const toggleRow = (i: number) =>
+    setSelectedRows((rows) => (rows.includes(i) ? rows.filter((r) => r !== i) : [...rows, i].sort((a, b) => a - b)));
 
   const revealButton = canReveal && (
     <button type="button" className="secondary" onClick={reveal}>
       Show answer
     </button>
   );
+
+  /** The editable grid for any grid step, plus whatever read-only context that step needs above it. */
+  function gridStep(): ReactNode {
+    if (!isGridStep(step)) return null;
+    const { expected, firstRow } = gridTarget(tutor);
+    const editable = (caption: string) => (
+      <TableauGrid
+        columns={expected.columns}
+        values={grid}
+        editable
+        onChange={editGrid}
+        statuses={gridStatus}
+        rowNumbers={range(firstRow, grid.length)}
+        objectiveRow={firstRow === 0 && grid.length > 1}
+        caption={caption}
+      />
+    );
+    let context: ReactNode = null;
+    let caption = 'Your answer';
+    switch (step.kind) {
+      case 'setup':
+        caption = 'Initial tableau';
+        break;
+      case 'slacks':
+        caption = 'Constraints as equations (one row per constraint)';
+        break;
+      case 'phase1-tableau':
+        caption = 'Phase I tableau';
+        break;
+      case 'phase1-row0':
+        context = (
+          <TableauGrid
+            columns={tp!.setup.beforeRow0Fix.columns}
+            values={tableauAsText(tp!.setup.beforeRow0Fix)}
+            selectedRows={tp!.setup.artificialRows.map((r) => r + 1)}
+            caption="Phase I tableau (rows with a y are highlighted)"
+          />
+        );
+        caption = 'New row 0';
+        break;
+      case 'pivot':
+        context = (
+          <TableauGrid
+            columns={t.columns}
+            values={current}
+            highlightCol={step.col}
+            highlightRow={step.row}
+            caption="Current tableau (pivot entry outlined)"
+          />
+        );
+        caption = 'New tableau after the pivot';
+        break;
+      case 'phase2-row0':
+        context = (
+          <TableauGrid
+            columns={tp!.phase2!.beforeRow0Fix.columns}
+            values={tableauAsText(constraintRows(tp!.phase2!.beforeRow0Fix))}
+            rowNumbers={range(1, m)}
+            objectiveRow={false}
+            caption="Constraint rows, with the y columns deleted"
+          />
+        );
+        caption = 'New row 0 (true objective)';
+        break;
+      case 'phase2-fix':
+        context = (
+          <TableauGrid
+            columns={tp!.phase2!.beforeRow0Fix.columns}
+            values={tableauAsText(tp!.phase2!.beforeRow0Fix)}
+            caption="Phase II tableau before fixing row 0"
+          />
+        );
+        caption = 'New row 0';
+        break;
+    }
+    return (
+      <form onSubmit={checkGrid}>
+        {context}
+        {editable(caption)}
+        <div className="actions">
+          <button type="submit">Check</button>
+          {step.kind === 'pivot' && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                setGrid(tableauAsText(t));
+                setGridStatus(undefined);
+              }}
+            >
+              Copy current tableau
+            </button>
+          )}
+          {revealButton}
+        </div>
+      </form>
+    );
+  }
+
+  function rowsStep(): ReactNode {
+    if (step.kind !== 'flip' && step.kind !== 'artificials') return null;
+    const eq = step.kind === 'flip' ? tp!.setup.withSlacks : tp!.setup.nonnegative;
+    const shown = equalityAsTableau(eq);
+    return (
+      <>
+        <TableauGrid
+          columns={shown.columns}
+          values={tableauAsText(shown)}
+          rowNumbers={range(1, m)}
+          objectiveRow={false}
+          onPickRow={toggleRow}
+          selectedRows={selectedRows}
+          caption={step.kind === 'flip' ? 'Constraints with slacks' : 'Constraints with nonnegative right-hand sides'}
+        />
+        <p className="hint">
+          Selected: {selectedRows.length === 0 ? 'none' : selectedRows.map((r) => `row ${r + 1}`).join(', ')}
+        </p>
+        <div className="actions">
+          <button type="button" onClick={checkRows}>
+            Check
+          </button>
+          {revealButton}
+        </div>
+      </>
+    );
+  }
+
+  // --- the page ---
+
+  const kindLabel = settings.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
   return (
     <main className="page">
@@ -213,6 +389,16 @@ export function PracticePage() {
       </header>
 
       <section className="card controls" aria-label="Problem settings">
+        <label>
+          Type{' '}
+          <select
+            value={settings.kind}
+            onChange={(e) => newProblem({ ...settings, kind: e.target.value as ProblemKind })}
+          >
+            <option value="standard">Regular</option>
+            <option value="two-phase">Two-phase</option>
+          </select>
+        </label>
         <label>
           Variables{' '}
           <select
@@ -237,7 +423,9 @@ export function PracticePage() {
         <button type="button" onClick={() => newProblem()}>
           New problem
         </button>
-        <span className="problem-id">Problem #{problem.seed}</span>
+        <span className="problem-id">
+          {kindLabel} #{problem.seed}
+        </span>
       </section>
 
       <section className="card problem" aria-label="The problem">
@@ -245,7 +433,7 @@ export function PracticePage() {
         <div className="lp">
           {formatLP(problem.lp).map((line, k) => (
             <div key={k} className={k === 0 ? 'lp-objective' : ''}>
-              {k === 0 ? line : line}
+              {line}
             </div>
           ))}
           <div>
@@ -256,50 +444,21 @@ export function PracticePage() {
 
       <section className="card work" aria-live="polite">
         <div className="step-head">
-          <span className="step-tag">{step.kind === 'done' ? 'Finished' : `Pivots so far: ${tutor.pivots}`}</span>
+          <span className="step-tag">
+            {step.kind === 'done'
+              ? 'Finished'
+              : tp
+                ? `Phase ${tp.phase === 2 || step.kind === 'phase2-row0' || step.kind === 'phase2-fix' ? 'II' : 'I'} · pivots so far: ${tutor.pivots}`
+                : `Pivots so far: ${tutor.pivots}`}
+          </span>
           <h2>{info.title}</h2>
           <p>{info.text}</p>
         </div>
 
         {lastSuccess && <div className="feedback success">{lastSuccess}</div>}
 
-        {(step.kind === 'setup' || step.kind === 'pivot') && (
-          <form onSubmit={checkGrid}>
-            {step.kind === 'pivot' && (
-              <TableauGrid
-                columns={t.columns}
-                values={current}
-                highlightCol={step.col}
-                highlightRow={step.row}
-                caption="Current tableau (pivot entry outlined)"
-              />
-            )}
-            <TableauGrid
-              columns={t.columns}
-              values={grid}
-              editable
-              onChange={editGrid}
-              statuses={gridStatus}
-              caption={step.kind === 'setup' ? 'Initial tableau' : 'New tableau after the pivot'}
-            />
-            <div className="actions">
-              <button type="submit">Check</button>
-              {step.kind === 'pivot' && (
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    setGrid(tableauAsText(t));
-                    setGridStatus(undefined);
-                  }}
-                >
-                  Copy current tableau
-                </button>
-              )}
-              {revealButton}
-            </div>
-          </form>
-        )}
+        {gridStep()}
+        {rowsStep()}
 
         {step.kind === 'entering' && (
           <>
@@ -357,6 +516,21 @@ export function PracticePage() {
           </>
         )}
 
+        {step.kind === 'phase1-end' && (
+          <>
+            <TableauGrid columns={t.columns} values={current} caption="Optimal Phase I tableau" />
+            <div className="actions">
+              <button type="button" onClick={() => pickPhase1End('feasible')}>
+                Feasible: go to Phase II
+              </button>
+              <button type="button" className="secondary" onClick={() => pickPhase1End('infeasible')}>
+                Infeasible
+              </button>
+              {revealButton}
+            </div>
+          </>
+        )}
+
         {step.kind === 'done' && (
           <>
             <TableauGrid columns={t.columns} values={current} highlightCol={step.col} caption="Final tableau" />
@@ -375,8 +549,8 @@ export function PracticePage() {
               feedback.messages[0]
             ) : (
               <ul>
-                {feedback.messages.map((m, k) => (
-                  <li key={k}>{m}</li>
+                {feedback.messages.map((msg, k) => (
+                  <li key={k}>{msg}</li>
                 ))}
               </ul>
             )}
@@ -388,7 +562,7 @@ export function PracticePage() {
         <section className="card history" aria-label="Your work so far">
           <h2>Your work so far</h2>
           {tutor.history.map((h, k) => (
-            <details key={k} open={k === tutor.history.length - 1 && step.kind === 'done' ? false : undefined}>
+            <details key={k}>
               <summary>{h.label}</summary>
               <TableauGrid columns={h.tableau.columns} values={tableauAsText(h.tableau)} />
             </details>
