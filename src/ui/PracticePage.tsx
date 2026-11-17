@@ -463,8 +463,13 @@ export function PracticePage() {
 
         {step.kind === 'entering' && (
           <>
+            <p className="choice-hint">
+              <span className="arrow" aria-hidden="true">↓</span>
+              Click a variable name in the top row of the table to make it enter.
+            </p>
             <TableauGrid columns={t.columns} values={current} onPickColumn={pickEntering} />
-            <div className="actions">
+            <div className="or-choice">
+              <span className="or">Or, if no variable should enter:</span>
               <button type="button" className="secondary" onClick={() => pickEntering('optimal')}>
                 It's optimal
               </button>
@@ -502,6 +507,10 @@ export function PracticePage() {
 
         {step.kind === 'leaving' && (
           <>
+            <p className="choice-hint">
+              <span className="arrow" aria-hidden="true">←</span>
+              Click a Row button on the left to choose the leaving row.
+            </p>
             <TableauGrid
               columns={t.columns}
               values={current}
@@ -512,7 +521,8 @@ export function PracticePage() {
                 values: ratios(t, step.col).map((r) => (r.ratio === null ? '-' : r.ratio.toString())),
               }}
             />
-            <div className="actions">
+            <div className="or-choice">
+              <span className="or">Or, if no row limits {t.columns[step.col]}:</span>
               <button type="button" className="secondary" onClick={() => pickLeaving('unbounded')}>
                 It's unbounded
               </button>

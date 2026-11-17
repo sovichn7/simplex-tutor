@@ -81,7 +81,13 @@ export function TableauGrid({
                   scope="col"
                 >
                   {pickable ? (
-                    <button type="button" className="pick" onClick={() => onPickColumn(j)}>
+                    <button
+                      type="button"
+                      className="pick choose"
+                      title={`Choose ${name}`}
+                      aria-label={`Choose ${name}`}
+                      onClick={() => onPickColumn(j)}
+                    >
                       {name}
                     </button>
                   ) : (
@@ -100,14 +106,26 @@ export function TableauGrid({
             return (
               <tr key={i} className={[i === highlightRow ? 'row-hl' : '', selected ? 'row-selected' : ''].join(' ')}>
                 <th className="row-label" scope="row">
-                  {rowPickable ? (
+                  {rowPickable && selectedRows ? (
+                    // Toggle (select several rows)
                     <button
                       type="button"
                       className={`pick ${selected ? 'picked' : ''}`}
-                      aria-pressed={selectedRows ? selected : undefined}
+                      aria-pressed={selected}
                       onClick={() => onPickRow(i)}
                     >
                       {label(i)}
+                    </button>
+                  ) : rowPickable ? (
+                    // Single choice (leaving row)
+                    <button
+                      type="button"
+                      className="pick choose"
+                      title={`Choose row ${label(i)}`}
+                      aria-label={`Choose row ${label(i)}`}
+                      onClick={() => onPickRow(i)}
+                    >
+                      Row {label(i)}
                     </button>
                   ) : (
                     label(i)

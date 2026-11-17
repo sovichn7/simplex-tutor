@@ -294,6 +294,52 @@ select:focus-visible {
   border-color: var(--accent);
 }
 
+/* Single-choice buttons (entering variable, leaving row): filled so they read as buttons. */
+.tableau button.pick.choose {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  white-space: nowrap;
+}
+.tableau button.pick.choose:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.3);
+}
+/* Hovering a row's button highlights that row. */
+.tableau tr:has(button.choose:hover) td {
+  background: var(--accent-soft);
+}
+
+/* ---------- choosing (entering / leaving) ---------- */
+
+.choice-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+.choice-hint .arrow {
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+
+.or-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.or-choice .or {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* ---------- ratio test ---------- */
 
 .ratio-cell {

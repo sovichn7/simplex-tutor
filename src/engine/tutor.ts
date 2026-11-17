@@ -402,7 +402,7 @@ export function instructions(state: TutorState): { title: string; text: string }
     case 'entering':
       return {
         title: `${phase}Choose the entering variable`,
-        text: 'Click the variable that should enter the basis, or say the tableau is optimal.',
+        text: 'Pick the variable that should enter the basis. If none should, the tableau is optimal.',
       };
     case 'ratios':
       return {
@@ -412,7 +412,7 @@ export function instructions(state: TutorState): { title: string; text: string }
     case 'leaving':
       return {
         title: `${phase}Choose the leaving variable`,
-        text: 'Click the row that leaves the basis, or say the problem is unbounded.',
+        text: "Pick the row whose basic variable leaves the basis. If no row limits the entering variable, the problem is unbounded.",
       };
     case 'pivot':
       return {
