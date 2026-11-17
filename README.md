@@ -25,6 +25,8 @@ sharing the link.
 
 Nothing is stored and nothing is sent anywhere: the app runs entirely in the browser.
 
+Taking over the project? Start with [HANDOFF.md](HANDOFF.md).
+
 ## Running it on your computer
 
 You need [Node.js](https://nodejs.org/) 20.19 or newer.
