@@ -50,7 +50,7 @@ npm run build
 This creates a `dist` folder. Copy everything in `dist` to any web server, including a subfolder on a
 university server; it uses relative paths, so it works from any address.
 
-**One file:** `npm run build:single` creates `ready-to-use/simplex-tutor.html`, the whole app in one
+**One file:** `npm run build:single` creates `ready-to-use/Simplex Tutor.html`, the whole app in one
 file. It opens by double-clicking and works offline. This is the file to give the instructor.
 
 **Netlify** (free): connect this GitHub repository at netlify.com. The settings are already in

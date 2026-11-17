@@ -1,4 +1,4 @@
-// Turns the normal build (dist/) into one self-contained file: ready-to-use/simplex-tutor.html.
+// Turns the normal build (dist/) into one self-contained file: ready-to-use/Simplex Tutor.html.
 // Everything (JavaScript and CSS) is inlined, so the file opens by double-clicking it,
 // works offline, and can be uploaded anywhere as a single file.
 // Run with: npm run build:single
@@ -29,6 +29,6 @@ if (/src="\.\/|href="\.\//.test(html)) {
 }
 
 mkdirSync(outDir, { recursive: true });
-const out = join(outDir, 'simplex-tutor.html');
+const out = join(outDir, 'Simplex Tutor.html');
 writeFileSync(out, html);
 console.log(`Wrote ${out} (${Math.round(html.length / 1024)} KB)`);

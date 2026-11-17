@@ -1,18 +1,18 @@
 # Simplex Tutor: getting started
 
-Simplex Tutor is one file: **simplex-tutor.html**. Nothing to install.
+Simplex Tutor is one file: **Simplex Tutor.html**. Nothing to install.
 In the project folder, it's in the **ready-to-use** folder.
 
 ## Try it
 
-Double-click **simplex-tutor.html**. It opens in your web browser and works offline.
+Double-click **Simplex Tutor.html**. It opens in your web browser and works offline.
 
 ## Give it to students
 
 Pick one:
 
 - **Send them the file.** Students double-click it, the same way.
-- **Put it on a website.** Upload **simplex-tutor.html** to any web page you control (a course site
+- **Put it on a website.** Upload **Simplex Tutor.html** to any web page you control (a course site
   or a university web folder) and share the link. Students just open the link.
 
 ## Using it
