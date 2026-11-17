@@ -287,10 +287,11 @@ export function checkPivot(before: Tableau, row: number, col: number, entries: s
   for (let i = 0; i < before.rows.length; i++) {
     if (i === row || before.rows[i][col].isZero()) continue;
     if (sameAs(i, before.rows[i])) {
-      hints.push(
-        `Row ${i} is unchanged, but its ${before.columns[col]} entry must become 0. ` +
-          `Subtract ${before.rows[i][col]} times the new pivot row.`,
-      );
+      const factor = before.rows[i][col];
+      const how = factor.isNegative()
+        ? `Add ${factor.neg()} times the new pivot row.`
+        : `Subtract ${factor} times the new pivot row.`;
+      hints.push(`Row ${i} is unchanged, but its ${before.columns[col]} entry must become 0. ${how}`);
     }
   }
   const pivotCell = result.cells[row][col];

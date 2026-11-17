@@ -204,6 +204,18 @@ describe('checkPivot', () => {
     grid[0] = asText(ex52)[0];
     const r = checkPivot(ex52, 3, 2, grid);
     expect(r.messages[0]).toContain('Row 0 is unchanged');
+    expect(r.messages[0]).toContain('Subtract 40 times');
+  });
+
+  it('says "Add" instead of "Subtract" a negative multiple', () => {
+    // Pivot 2 of Example 5.2: x1 enters at row 1; row 3's x1 entry is -2.
+    const before = after;
+    const next = pivot(before, 1, 1);
+    const grid = asText(next);
+    grid[3] = asText(before)[3];
+    const r = checkPivot(before, 1, 1, grid);
+    expect(r.messages[0]).toContain('Row 3 is unchanged');
+    expect(r.messages[0]).toContain('Add 2 times');
   });
 
   it('still points to the exact cell for other mistakes', () => {
