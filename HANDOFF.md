@@ -1,42 +1,22 @@
-# Hand-off checklist
+# Simplex Tutor: getting started
 
-Use this to take over Simplex Tutor. Work through it using only this repository and the README.
-If you get stuck, write down where and why under **Notes** at the bottom. That tells us what to fix.
+Simplex Tutor is one file: **simplex-tutor.html**. Nothing to install.
 
-You need [Node.js](https://nodejs.org/) 20.19 or newer.
+## Try it
 
-## 1. Run it
+Double-click **simplex-tutor.html**. It opens in your web browser and works offline.
 
-- [ ] Get the code (clone the repository or unzip it).
-- [ ] In the project folder, run `npm install`, then `npm run dev`.
-- [ ] Open the address it prints. A practice problem appears.
+## Give it to students
 
-## 2. Check it
+Pick one:
 
-- [ ] Run `npm test`. Every test passes.
-- [ ] Run `npm run build`. It finishes and creates a `dist` folder.
+- **Send them the file.** Students double-click it, the same way.
+- **Put it on a website.** Upload **simplex-tutor.html** to any web page you control (a course site
+  or a university web folder) and share the link. Students just open the link.
 
-## 3. Change something
+## Using it
 
-- [ ] In `src/engine/tutor.ts`, find the text that starts with "Pick the variable that should enter"
-      and reword it.
-- [ ] With `npm run dev` running, choose an entering variable in the app. Your new text shows.
-- [ ] Run `npm test` again. Everything still passes.
-
-## 4. Put your own copy online
-
-Do one of these:
-
-- [ ] **Netlify:** sign in at netlify.com with GitHub, import this repository, and click Deploy.
-- [ ] **Any web server:** run `npm run build` and upload everything in `dist`.
-
-Then:
-
-- [ ] Open your link on a computer and work one problem to the end.
-- [ ] Open your link on a phone. The page fits and the tableau scrolls sideways if it's too wide.
-
-## Notes
-
-Write down anything that was confusing or didn't work, and how long the whole thing took.
-
--
+- Choose **Regular** or **Two-phase**, and how many variables and constraints, then **New problem**.
+- Each problem has a number in the top right. To give the whole class the same problem, put the app on a
+  website and share the link from your browser's address bar after creating the problem.
+- Nothing is saved or sent anywhere. Everything runs in the browser.

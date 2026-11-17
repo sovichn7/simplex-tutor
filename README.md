@@ -25,7 +25,7 @@ sharing the link.
 
 Nothing is stored and nothing is sent anywhere: the app runs entirely in the browser.
 
-Taking over the project? Start with [HANDOFF.md](HANDOFF.md).
+Just want to use it? See [HANDOFF.md](HANDOFF.md).
 
 ## Running it on your computer
 
@@ -49,6 +49,9 @@ npm run build
 
 This creates a `dist` folder. Copy everything in `dist` to any web server, including a subfolder on a
 university server; it uses relative paths, so it works from any address.
+
+**One file:** `npm run build:single` creates `dist-single/simplex-tutor.html`, the whole app in one
+file. It opens by double-clicking and works offline. This is the file to give the instructor.
 
 **Netlify** (free): connect this GitHub repository at netlify.com. The settings are already in
 `netlify.toml`, and the site rebuilds automatically on every push. Vercel and GitHub Pages also work.
