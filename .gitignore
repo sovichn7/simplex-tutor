@@ -24,4 +24,4 @@ dist-ssr
 *.sw?
 
 # One-file build (npm run build:single)
-dist-single
+ready-to-use

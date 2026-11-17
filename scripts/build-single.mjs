@@ -1,4 +1,4 @@
-// Turns the normal build (dist/) into one self-contained file: dist-single/simplex-tutor.html.
+// Turns the normal build (dist/) into one self-contained file: ready-to-use/simplex-tutor.html.
 // Everything (JavaScript and CSS) is inlined, so the file opens by double-clicking it,
 // works offline, and can be uploaded anywhere as a single file.
 // Run with: npm run build:single
@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dist = 'dist';
-const outDir = 'dist-single';
+const outDir = 'ready-to-use';
 let html = readFileSync(join(dist, 'index.html'), 'utf8');
 
 // Inline the JavaScript. "</script" inside the code would end the tag early, so escape it.

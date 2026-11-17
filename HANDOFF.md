@@ -1,6 +1,7 @@
 # Simplex Tutor: getting started
 
 Simplex Tutor is one file: **simplex-tutor.html**. Nothing to install.
+In the project folder, it's in the **ready-to-use** folder.
 
 ## Try it
 
