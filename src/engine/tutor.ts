@@ -66,6 +66,8 @@ export type Step =
 export interface HistoryEntry {
   label: string;
   tableau: Tableau;
+  /** Two-phase problems only: which phase this tableau belongs to. */
+  phase?: 1 | 2;
 }
 
 export interface TwoPhaseInfo {
@@ -204,7 +206,7 @@ export function submitGrid(state: TutorState, entries: string[][]): Submission<T
           ...state,
           tableau: tp!.setup.tableau,
           step: { kind: 'entering' },
-          history: [{ label: 'Phase I starting tableau', tableau: tp!.setup.tableau }],
+          history: [{ label: 'Phase I starting tableau', tableau: tp!.setup.tableau, phase: 1 }],
         },
       };
     case 'phase2-row0':
@@ -218,7 +220,7 @@ export function submitGrid(state: TutorState, entries: string[][]): Submission<T
           tableau: start,
           step: { kind: 'entering' },
           twoPhase: { ...tp!, phase: 2 },
-          history: [...state.history, { label: 'Phase II starting tableau', tableau: start }],
+          history: [...state.history, { label: 'Phase II starting tableau', tableau: start, phase: 2 }],
         },
       };
     }
@@ -250,7 +252,7 @@ export function submitPivot(state: TutorState, entries: string[][]): Submission<
       tableau: after,
       pivots,
       step: { kind: 'entering' },
-      history: [...state.history, { label, tableau: after }],
+      history: [...state.history, { label, tableau: after, phase: state.twoPhase?.phase }],
     },
   };
 }

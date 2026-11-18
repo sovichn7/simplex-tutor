@@ -9,8 +9,12 @@ import {
   isFeasible,
   niceCeil,
   objectiveAt,
+  simplexPath,
   type Point,
 } from './geometry';
+import { initialTableau } from './problem';
+import { solve } from './tableau';
+import { solveTwoPhase } from './twoPhase';
 
 const pt = (x: number | string, y: number | string): Point => ({ x: frac(x), y: frac(y) });
 const show = (ps: Point[]) => ps.map((p) => `(${p.x}, ${p.y})`).sort();
@@ -95,5 +99,51 @@ describe('niceCeil', () => {
   it('chooseView never builds a non-integer Fraction from small values', () => {
     const lp = makeLP([-1, -1], [[[10, 10], '<=', 1]]);
     expect(() => chooseView(lp)).not.toThrow();
+  });
+});
+
+describe('simplexPath', () => {
+  const path = (ps: { x: unknown; y: unknown; pivot: number; phase: unknown; x0: unknown }[]) =>
+    ps.map((p) => `${p.pivot}:${String(p.phase)} (${String(p.x)}, ${String(p.y)}) x0=${String(p.x0)}`);
+
+  it('follows Example 5.2: (0,0) -> (0,50) -> (30,110)', () => {
+    const start = initialTableau(ex52);
+    const result = solve(start);
+    const entries = [{ tableau: start }, ...result.steps.map((s) => ({ tableau: s.after }))];
+    expect(path(simplexPath(entries))).toEqual([
+      '0:null (0, 0) x0=0',
+      '1:null (0, 50) x0=-2000',
+      '2:null (30, 110) x0=-3650',
+    ]);
+  });
+
+  it('two-phase: Phase I starts outside the region, and the Phase II start is not repeated', () => {
+    // min 2x1 + x2 with x1 + x2 >= 4, x1 <= 6, x2 <= 6
+    const lp = makeLP([2, 1], [
+      [[1, 1], '>=', 4],
+      [[1, 0], '<=', 6],
+      [[0, 1], '<=', 6],
+    ]);
+    const r = solveTwoPhase(lp);
+    if (r.status !== 'optimal') throw new Error(`expected optimal, got ${r.status}`);
+    const entries = [
+      { tableau: r.phase1Setup.tableau, phase: 1 as const },
+      ...r.phase1.steps.map((s) => ({ tableau: s.after, phase: 1 as const })),
+      { tableau: r.phase2Setup.tableau, phase: 2 as const },
+      ...r.phase2.steps.map((s) => ({ tableau: s.after, phase: 2 as const })),
+    ];
+    const ps = simplexPath(entries);
+    expect(path(ps)).toEqual(['0:1 (0, 0) x0=4', '1:1 (4, 0) x0=0', '2:2 (0, 4) x0=4']);
+    expect(isFeasible(lp, ps[0])).toBe(false);
+    expect(isFeasible(lp, ps[1])).toBe(true);
+  });
+
+  it('an infeasible problem has no corners', () => {
+    const lp = makeLP([1, 1], [
+      [[1, 1], '>=', 5],
+      [[1, 1], '<=', 2],
+    ]);
+    expect(extremePoints(lp)).toEqual([]);
+    expect(feasibleRegion(lp, chooseView(lp)).polygon).toEqual([]);
   });
 });

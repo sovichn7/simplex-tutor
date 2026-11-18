@@ -22,8 +22,7 @@ import {
   tableauAsText,
   type TutorState,
 } from '../engine/tutor';
-import type { Point } from '../engine/geometry';
-import { originalValues } from '../engine/twoPhase';
+import { simplexPath } from '../engine/geometry';
 import { isSkipValue } from './ratio';
 import { RegionGraph } from './RegionGraph';
 import { TableauGrid, type Status } from './TableauGrid';
@@ -386,14 +385,9 @@ export function PracticePage() {
 
   const kindLabel = settings.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
-  // The graph: for regular problems with 2 variables. The path is the corner of each finished tableau.
-  const showGraph = !tp && problem.lp.objective.length === 2;
-  const graphPath: Point[] = showGraph
-    ? tutor.history.map((h) => {
-        const [x, y] = originalValues(h.tableau, 2);
-        return { x, y };
-      })
-    : [];
+  // The graph: for problems with 2 variables. The path is the point of each finished tableau.
+  const showGraph = problem.lp.objective.length === 2;
+  const graphPath = showGraph ? simplexPath(tutor.history) : [];
 
   return (
     <OriginalVariablesContext.Provider value={problem.lp.objective.length}>
@@ -460,7 +454,7 @@ export function PracticePage() {
         {showGraph && (
           <section className="card graph" aria-label="Graph of the feasible region">
             <h2>Graph</h2>
-            <RegionGraph lp={problem.lp} path={graphPath} />
+            <RegionGraph lp={problem.lp} path={graphPath} twoPhase={!!tp} />
           </section>
         )}
       </div>

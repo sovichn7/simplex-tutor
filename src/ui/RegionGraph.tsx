@@ -1,21 +1,27 @@
 // The feasible region of a 2-variable problem, with the corners the simplex method has visited so far.
 // Each constraint line is labeled with the slack variable that is 0 along it, so students can match
 // corners to tableaus: at a corner, the two variables on its lines are the nonbasic ones.
+// For two-phase problems, the Phase I part of the path is dashed: the temporary variables y let it
+// pass through points outside the region, until x0 = y1 + ... + yk reaches 0.
 
 import type { Fraction } from '../engine/fraction';
 import {
   chooseView,
   constraintLines,
   feasibleRegion,
+  isFeasible,
   objectiveAt,
+  type PathPoint,
   type Point,
 } from '../engine/geometry';
 import type { LinearProgram } from '../engine/problem';
 
 interface Props {
   lp: LinearProgram;
-  /** Corners visited so far, in order (the first is the starting point). */
-  path: Point[];
+  /** Points visited so far, in order (the first is the starting point). */
+  path: PathPoint[];
+  /** True for two-phase problems: explains the Phase I part of the path. */
+  twoPhase?: boolean;
 }
 
 // Drawing area (SVG units). The SVG scales to its container.
@@ -57,7 +63,7 @@ function clipLine(a: number, b: number, c: number, xMax: number, yMax: number): 
   return pts.length >= 2 ? [pts[0], pts[1]] : null;
 }
 
-export function RegionGraph({ lp, path }: Props) {
+export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   const view = chooseView(lp, path);
   const xMax = num(view.xMax);
   const yMax = num(view.yMax);
@@ -72,12 +78,15 @@ export function RegionGraph({ lp, path }: Props) {
     .filter((l) => !clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax))
     .map((l) => (l.zeroVariable ? `${l.zeroVariable} = 0` : `row ${l.constraint}`));
   const current = path.at(-1);
+  const inPhase1 = current?.phase === 1;
+  const infeasible = region.vertices.length === 0 && region.polygon.length === 0;
   const xTicks = ticks(xMax);
   const yTicks = ticks(yMax);
 
   // Objective line through the current corner, and an arrow toward lower x0 (direction -c).
   let objective: { line: [number, number][] | null; arrow: [number, number, number, number] | null } | null = null;
-  if (current) {
+  // In Phase I the true objective isn't what's being minimized, so don't draw it yet.
+  if (current && !inPhase1) {
     const [c1, c2] = lp.objective.map(num);
     const value = num(objectiveAt(lp, current));
     const line = c1 === 0 && c2 === 0 ? null : clipLine(c1, c2, value, xMax, yMax);
@@ -91,30 +100,97 @@ export function RegionGraph({ lp, path }: Props) {
     objective = { line, arrow };
   }
 
-  // Place a point's label in one of the four diagonal directions: away from the objective arrow if
-  // possible, and always inside the plot so it never lands on the axis numbers.
+  // Point labels: try the four diagonals, then straight right or left. Skip any spot that covers
+  // another point or label, and stay inside the plot so labels never land on the axis numbers.
+  // The current point's label goes on the side away from the objective arrow.
+  type Box = [number, number, number, number]; // left, top, right, bottom
+  const overlaps = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const arrowDir = objective?.arrow
     ? [objective.arrow[2] - objective.arrow[0], objective.arrow[3] - objective.arrow[1]]
     : [1, -1];
-  const directions = [
+  const diagonals = [
     [1, -1],
-    [-1, -1],
     [1, 1],
+    [-1, -1],
     [-1, 1],
-  ].sort((a, b) => a[0] * arrowDir[0] + a[1] * arrowDir[1] - (b[0] * arrowDir[0] + b[1] * arrowDir[1]));
-  const placeLabel = (x: number, y: number, text: string): { x: number; y: number; anchor: 'start' | 'end' } => {
+  ];
+  const awayFromArrow = [...diagonals].sort(
+    (a, b) => a[0] * arrowDir[0] + a[1] * arrowDir[1] - (b[0] * arrowDir[0] + b[1] * arrowDir[1]),
+  );
+  const circles: Box[] = path.map((p) => {
+    const [x, y] = sp(p);
+    return [x - 7, y - 7, x + 7, y + 7];
+  });
+  const taken: Box[] = [];
+  const placeLabel = (k: number, text: string): { x: number; y: number; anchor: 'start' | 'end' } => {
+    const [x, y] = sp(path[k]);
     const w = text.length * 7;
-    for (const [dx, dy] of directions) {
+    const order = [...(k === path.length - 1 && objective?.arrow ? awayFromArrow : diagonals), [1, 0], [-1, 0]];
+    let fallback: { x: number; y: number; anchor: 'start' | 'end' } | null = null;
+    for (const [dx, dy] of order) {
       const lx = x + dx * 10;
-      const ly = y + dy * 10 + (dy > 0 ? 8 : 0);
-      const fits =
-        (dx > 0 ? lx + w <= M.left + PW - 2 : lx - w >= M.left + 4) && ly >= M.top + 10 && ly <= M.top + PH - 4;
-      if (fits) return { x: lx, y: ly, anchor: dx > 0 ? 'start' : 'end' };
+      const ly = dy === 0 ? y + 4 : y + dy * 10 + (dy > 0 ? 8 : 0);
+      const box: Box = dx > 0 ? [lx, ly - 10, lx + w, ly + 2] : [lx - w, ly - 10, lx, ly + 2];
+      const inPlot = box[0] >= M.left + 2 && box[2] <= M.left + PW - 2 && box[1] >= M.top && box[3] <= M.top + PH + 8;
+      if (!inPlot) continue;
+      const label = { x: lx, y: ly, anchor: dx > 0 ? ('start' as const) : ('end' as const) };
+      fallback ??= label;
+      // A label must also sit closer to its own point than to any other, so it's clear which it names.
+      const cx = (box[0] + box[2]) / 2;
+      const cy = (box[1] + box[3]) / 2;
+      const own = Math.hypot(cx - x, cy - y);
+      const nearest = path.every((q, j) => {
+        if (j === k) return true;
+        const [qx, qy] = sp(q);
+        return (qx === x && qy === y) || Math.hypot(cx - qx, cy - qy) > own;
+      });
+      const clear =
+        nearest && !taken.some((b) => overlaps(box, b)) && !circles.some((c, j) => j !== k && overlaps(box, c));
+      if (clear) {
+        taken.push(box);
+        return label;
+      }
     }
-    return { x: x + 10, y: y - 10, anchor: 'start' };
+    return fallback ?? { x: x + 10, y: y - 10, anchor: 'start' };
+  };
+  // The current point's label is placed first, since it matters most; then the rest in path order.
+  const pointLabels: { text: string; x: number; y: number; anchor: 'start' | 'end' }[] = new Array(path.length);
+  const labelText = (k: number) => (path[k].pivot === 0 ? 'start' : String(path[k].pivot));
+  const placing = path.map((_, k) => k);
+  if (placing.length) placing.unshift(placing.pop()!);
+  for (const k of placing) pointLabels[k] = { text: labelText(k), ...placeLabel(k, labelText(k)) };
+  taken.push(...circles);
+  /** Where to put a constraint line's label: the middle of its visible part, or slid along it if that's taken. */
+  const lineLabelAt = (seg: [number, number][], text: string): [number, number] => {
+    const w = text.length * 7.2;
+    let best: [number, number] | null = null;
+    // Just above the line first; if every spot along it is taken, a little higher, then below it.
+    for (const lift of [0, -14, 16]) {
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const x = Math.min(Math.max(sx(seg[0][0] + (seg[1][0] - seg[0][0]) * t), M.left + 28), M.left + PW - 28);
+        const y = Math.min(Math.max(sy(seg[0][1] + (seg[1][1] - seg[0][1]) * t) + lift, M.top + 14), M.top + PH - 8);
+        best ??= [x, y];
+        const box: Box = [x - w / 2, y - 6 - 11, x + w / 2, y - 6 + 3];
+        if (!taken.some((b) => overlaps(box, b))) {
+          taken.push(box);
+          return [x, y];
+        }
+      }
+    }
+    return best!;
   };
 
   const describe = (p: Point) => `(x1, x2) = (${fmt(p.x)}, ${fmt(p.y)}), x0 = ${fmt(objectiveAt(lp, p))}`;
+  const describeStep = (p: PathPoint) => {
+    const when = p.pivot === 0 ? 'Start' : `After pivot ${p.pivot}`;
+    const where = `(x1, x2) = (${fmt(p.x)}, ${fmt(p.y)})`;
+    if (p.phase !== 1) return `${when}: ${where}, x0 = ${fmt(p.x0)}`;
+    const inside = isFeasible(lp, p) ? 'inside the region' : 'outside the region';
+    return `Phase I, ${when.toLowerCase()}: ${where}, ${inside}. Phase I x0 = ${fmt(p.x0)}`;
+  };
+  const pt = (p: Point) => `(${fmt(p.x)}, ${fmt(p.y)})`;
+  const phase1 = path.filter((p) => p.phase === 1);
+  const phase2 = path.filter((p) => p.phase === 2);
 
   return (
     <figure className="region-graph">
@@ -128,6 +204,9 @@ export function RegionGraph({ lp, path }: Props) {
         <defs>
           <marker id="rg-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" className="rg-path-head" />
+          </marker>
+          <marker id="rg-arrow-p1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" className="rg-path-head-p1" />
           </marker>
           <marker id="rg-obj-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" className="rg-obj-head" />
@@ -148,6 +227,10 @@ export function RegionGraph({ lp, path }: Props) {
         {/* feasible region */}
         {region.polygon.length >= 3 && (
           <polygon className="rg-region" points={region.polygon.map((p) => sp(p).join(',')).join(' ')} />
+        )}
+        {/* With an equality constraint, the region can be just a segment of a line. */}
+        {region.polygon.length === 2 && (
+          <polyline className="rg-region-line" points={region.polygon.map((p) => sp(p).join(',')).join(' ')} />
         )}
 
         {/* constraint lines, labeled by the variable that is 0 on them */}
@@ -179,13 +262,11 @@ export function RegionGraph({ lp, path }: Props) {
         {lines.map((l) => {
           const seg = clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax);
           if (!seg) return null;
-          // Label the middle of the visible part, away from the corners (where the point labels go).
-          const mid = [(seg[0][0] + seg[1][0]) / 2, (seg[0][1] + seg[1][1]) / 2];
-          const x = Math.min(Math.max(sx(mid[0]), M.left + 28), M.left + PW - 28);
-          const y = Math.min(Math.max(sy(mid[1]), M.top + 14), M.top + PH - 8);
+          const text = l.zeroVariable ? `${l.zeroVariable} = 0` : `row ${l.constraint}`;
+          const [x, y] = lineLabelAt(seg, text);
           return (
             <text key={`lbl${l.constraint}`} className="rg-line-label" x={x} y={y} textAnchor="middle" dy="-6">
-              {l.zeroVariable ? `${l.zeroVariable} = 0` : `row ${l.constraint}`}
+              {text}
             </text>
           );
         })}
@@ -234,34 +315,36 @@ export function RegionGraph({ lp, path }: Props) {
 
         {/* simplex path */}
         {path.slice(1).map((p, k) => {
+          const p1 = p.phase === 1;
           const [x1, y1] = sp(path[k]);
           const [x2, y2] = sp(p);
-          // Stop the arrow short of the point so the head stays visible.
+          // Stop the arrow short of the point so the head stays visible. Very short steps get no head,
+          // since it would cover the points.
           const len = Math.hypot(x2 - x1, y2 - y1);
-          const shrink = len > 16 ? 9 / len : 0;
+          const short = len < 26;
+          const shrink = short ? 0 : 9 / len;
           return (
             <line
               key={`seg${k}`}
-              className="rg-path"
+              className={p1 ? 'rg-path rg-path-p1' : 'rg-path'}
               x1={x1}
               y1={y1}
               x2={x2 - (x2 - x1) * shrink}
               y2={y2 - (y2 - y1) * shrink}
-              markerEnd="url(#rg-arrow)"
+              markerEnd={short ? undefined : p1 ? 'url(#rg-arrow-p1)' : 'url(#rg-arrow)'}
             />
           );
         })}
         {path.map((p, k) => {
           const [x, y] = sp(p);
           const isCurrent = k === path.length - 1;
-          const text = k === 0 ? 'start' : String(k);
-          const label = placeLabel(x, y, text);
+          const { text, ...label } = pointLabels[k];
+          const outside = p.phase === 1 && !isFeasible(lp, p);
+          const cls = isCurrent ? 'rg-current' : outside ? 'rg-outside' : p.phase === 1 ? 'rg-visited-p1' : 'rg-visited';
           return (
             <g key={`p${k}`}>
-              <circle className={isCurrent ? 'rg-current' : 'rg-visited'} cx={x} cy={y} r={isCurrent ? 7 : 5.5}>
-                <title>
-                  {k === 0 ? 'Start' : `After pivot ${k}`}: {describe(p)}
-                </title>
+              <circle className={cls} cx={x} cy={y} r={isCurrent ? 7 : 5.5}>
+                <title>{describeStep(p)}</title>
               </circle>
               <text className="rg-point-label" x={label.x} y={label.y} textAnchor={label.anchor}>
                 {text}
@@ -271,12 +354,38 @@ export function RegionGraph({ lp, path }: Props) {
         })}
       </svg>
       <figcaption>
-        {path.length === 0 ? (
-          <span>The shaded area is the feasible region. Corners appear here as you pivot.</span>
+        {infeasible ? (
+          <span>
+            No point satisfies every constraint, so there is no feasible region.
+            {path.length > 0 && ' Phase I will end with x0 > 0.'}
+          </span>
+        ) : path.length === 0 ? (
+          <span>
+            The shaded area is the feasible region.{' '}
+            {twoPhase ? 'The path appears once you finish the Phase I tableau.' : 'Corners appear here as you pivot.'}
+          </span>
+        ) : twoPhase ? (
+          <>
+            <span>
+              Phase I: {phase1.map(pt).join(' → ')}
+              {inPhase1 && current && <> · Phase I x0 = {fmt(current.x0)}</>}
+            </span>
+            {phase2.length > 0 && current && (
+              <span>
+                Phase II: {[phase1[phase1.length - 1], ...phase2].map(pt).join(' → ')} · x0 = {fmt(current.x0)}
+              </span>
+            )}
+          </>
         ) : (
           <span>
-            Path: {path.map((p) => `(${fmt(p.x)}, ${fmt(p.y)})`).join(' → ')}
+            Path: {path.map(pt).join(' → ')}
             {current && <> · x0 = {fmt(objectiveAt(lp, current))}</>}
+          </span>
+        )}
+        {twoPhase && inPhase1 && !infeasible && (
+          <span>
+            In Phase I the path can leave the region: the temporary variables y make up the difference. Once
+            Phase I x0 = 0, every y is 0 and the point is feasible.
           </span>
         )}
         {region.cutOff && <span> The region continues past the edge of the graph.</span>}
@@ -290,9 +399,21 @@ export function RegionGraph({ lp, path }: Props) {
           <span className="rg-key-item">
             <span className="rg-swatch rg-swatch-current" aria-hidden="true" /> current corner
           </span>
-          <span className="rg-key-item">
-            <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> x0 decreases this way
-          </span>
+          {twoPhase && (
+            <span className="rg-key-item">
+              <span className="rg-swatch rg-swatch-p1" aria-hidden="true" /> Phase I path
+            </span>
+          )}
+          {twoPhase && path.some((p) => p.phase === 1 && !isFeasible(lp, p)) && (
+            <span className="rg-key-item">
+              <span className="rg-swatch rg-swatch-outside" aria-hidden="true" /> outside the region
+            </span>
+          )}
+          {objective && (
+            <span className="rg-key-item">
+              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> x0 decreases this way
+            </span>
+          )}
         </span>
       </figcaption>
     </figure>

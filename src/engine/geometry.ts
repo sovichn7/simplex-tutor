@@ -7,6 +7,7 @@
 
 import { Fraction } from './fraction';
 import { addSlacks, type LinearProgram } from './problem';
+import { columnValues, rhsIndex, type Tableau } from './tableau';
 
 export interface Point {
   x: Fraction;
@@ -160,4 +161,38 @@ function sortAround(points: Point[]): Point[] {
 /** Value of the objective c·x at a point. */
 export function objectiveAt(lp: LinearProgram, p: Point): Fraction {
   return lp.objective[0].mul(p.x).add(lp.objective[1].mul(p.y));
+}
+
+/** A point on the simplex path, read from one finished tableau. */
+export interface PathPoint extends Point {
+  /** Pivots done so far (0 = the starting tableau). */
+  pivot: number;
+  /** Two-phase problems: 1 or 2. Regular problems: null. */
+  phase: 1 | 2 | null;
+  /** The tableau's x0 (row 0's RHS). In Phase I this is y1 + ... + yk, not the true objective. */
+  x0: Fraction;
+}
+
+/**
+ * The path the simplex method takes in the (x1, x2) plane, one point per finished tableau.
+ * The Phase II starting tableau is the same point as the end of Phase I, so it's left out.
+ */
+export function simplexPath(entries: readonly { tableau: Tableau; phase?: 1 | 2 }[]): PathPoint[] {
+  const out: PathPoint[] = [];
+  let pivot = 0;
+  entries.forEach((e, i) => {
+    const prev = entries[i - 1];
+    const phase2Start = e.phase === 2 && prev?.phase === 1;
+    if (phase2Start) return;
+    if (i > 0) pivot++;
+    const values = columnValues(e.tableau);
+    out.push({
+      x: values[1],
+      y: values[2],
+      pivot,
+      phase: e.phase ?? null,
+      x0: e.tableau.rows[0][rhsIndex(e.tableau)],
+    });
+  });
+  return out;
 }
