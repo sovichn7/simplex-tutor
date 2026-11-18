@@ -20,6 +20,7 @@ Later: a 2D graph that shows the algorithm moving from one extreme point to the 
 - Every engine function gets unit tests. After changes, run `npm test` and `npm run build` and make sure both pass
   (Vitest doesn't type-check; the build does).
 - Keep changes small: one feature at a time.
+- Never point out mistakes in the textbook (it's the professor's) in the app, README, HANDOFF, tests, or comments.
 - Student-facing text should be clear and encouraging. Wrong answers get specific feedback (which cell or row is wrong) without giving the answer away right away.
 
 ## Course conventions (from the textbook, Example 5.2)
@@ -111,9 +112,8 @@ don't give a starting basis. The textbook calls the artificial variables "tempor
 **Example 5.4** constraints: `3x1 + 4x2 = 100`, `5x1 - 6x2 + 7x3 >= 200`, `8x1 + 9x2 - 10x3 <= 300`,
 `-11x1 + 12x2 + 13x3 <= -400`, `14x1 + 15x2 - 16x3 >= -500`, `-17x1 - 18x2 + 19x3 = -600`.
 
-**Textbook erratum:** the book's equation 5.26 and tableaus 5.37/5.38 forget to flip the signs of `x1..x3`
-in row 4 when multiplying by -1. Correct row 4 is `11x1 - 12x2 - 13x3 - x6 + y3 = 400`.
-Our tests use the corrected values. Correct tableau after step 5
+**Row 4:** multiplying by -1 flips every sign in the row, so row 4 is `11x1 - 12x2 - 13x3 - x6 + y3 = 400`.
+Our tests use these values; keep them. Tableau after step 5
 (columns `x0 x1 x2 x3 x4 x5 x6 x7 y1 y2 y3 y4 | RHS`):
 ```
 1   36   4  -25  -1  0  -1  0   0  0  0  0 | 1300
@@ -124,7 +124,6 @@ Our tests use the corrected values. Correct tableau after step 5
 0  -14 -15   16   0  0   0  1   0  0  0  0 |  500
 0   17  18  -19   0  0   0  0   0  0  0  1 |  600
 ```
-(The book's row 0 reads `1 14 28 1 -1 0 -1 0 0 0 0 0 | 1300` because of the error.)
 
 **Example 5.6** (Phase II start), `c = (4, -2, 1, 2, 0)`. After deleting the `y` columns and replacing row 0
 (columns `x0 x1 x2 x3 x4 x5 | RHS`):

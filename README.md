@@ -83,6 +83,3 @@ npm run lint
 The app follows the course textbook's tableau format: minimization, an `x0` column, the objective row
 on top as `x0 - cx = 0`, and the entering variable chosen as the largest positive row-0 entry.
 See `CLAUDE.md` for the full list.
-
-Note: the textbook's Example 5.4 has a sign error in row 4 (equation 5.26 and tableaus 5.37/5.38).
-The app uses the corrected values.

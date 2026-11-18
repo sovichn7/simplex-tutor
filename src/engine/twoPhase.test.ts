@@ -42,7 +42,7 @@ describe('Phase I setup (Example 5.4)', () => {
     expect(setup.artificialRows).toEqual([0, 1, 3, 5]);
   });
 
-  it('builds tableau (5.37), with the corrected signs in row 4', () => {
+  it('builds tableau (5.37)', () => {
     expect(setup.beforeRow0Fix.columns).toEqual([
       'x0', 'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'y1', 'y2', 'y3', 'y4',
     ]);
@@ -59,7 +59,7 @@ describe('Phase I setup (Example 5.4)', () => {
     );
   });
 
-  it('adds the y rows to row 0, giving the corrected (5.38): 36, 4, -25 (book misprints 14, 28, 1)', () => {
+  it('adds the y rows to row 0, giving (5.38)', () => {
     expect(show(setup.tableau)[0]).toEqual(
       ['1', '36', '4', '-25', '-1', '0', '-1', '0', '0', '0', '0', '0', '1300'],
     );
