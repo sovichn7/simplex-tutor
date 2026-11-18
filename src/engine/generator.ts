@@ -131,8 +131,13 @@ function randomTwoPhaseLP(rng: Rng, o: GeneratorOptions): LinearProgram {
 
 // ---------- acceptance ----------
 
+/** A constraint like "0 <= 90" (every coefficient 0) says nothing, so skip problems that have one. */
+function hasEmptyConstraint(lp: LinearProgram): boolean {
+  return lp.constraints.some((c) => c.coefficients.every((v) => v.isZero()));
+}
+
 function acceptStandard(lp: LinearProgram, o: GeneratorOptions): SimplexResult | null {
-  if (needsTwoPhase(lp)) return null;
+  if (needsTwoPhase(lp) || hasEmptyConstraint(lp)) return null;
   if (lp.constraints.some((c) => c.rhs.isZero())) return null;
   let result: SimplexResult;
   try {
@@ -149,7 +154,7 @@ function acceptStandard(lp: LinearProgram, o: GeneratorOptions): SimplexResult |
 }
 
 function acceptTwoPhase(lp: LinearProgram, o: GeneratorOptions): TwoPhaseResult | null {
-  if (!needsTwoPhase(lp)) return null;
+  if (!needsTwoPhase(lp) || hasEmptyConstraint(lp)) return null;
   let result: TwoPhaseResult;
   try {
     result = solveTwoPhase(lp);

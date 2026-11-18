@@ -146,6 +146,29 @@ describe('two-phase problems', () => {
   });
 });
 
+describe('no empty constraints', () => {
+  // Before the fix, regular problem #10 (2 variables, 2 constraints) had the constraint "0 <= 90".
+  it('regular problem #10 has no "0 <= ..." constraint', () => {
+    const p = generateProblem({ variables: 2, constraints: 2, minPivots: 1 }, 10);
+    expect(formatLP(p.lp).slice(1).some((line) => line.startsWith('0 '))).toBe(false);
+  });
+
+  it('every constraint has a nonzero coefficient, for every kind and size', () => {
+    for (const kind of ['standard', 'two-phase'] as const) {
+      for (const variables of [2, 3]) {
+        for (const constraints of [2, 3, 4]) {
+          for (const seed of SEEDS) {
+            const p = generateProblem({ kind, variables, constraints, minPivots: 1 }, seed);
+            for (const c of p.lp.constraints) {
+              expect(c.coefficients.some((v) => !v.isZero())).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
 describe('option checks', () => {
   it('rejects outcomes that do not fit the problem kind', () => {
     expect(() => generateProblem({ kind: 'standard', outcome: 'infeasible' })).toThrow();
