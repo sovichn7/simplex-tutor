@@ -22,7 +22,10 @@ import {
   tableauAsText,
   type TutorState,
 } from '../engine/tutor';
+import type { Point } from '../engine/geometry';
+import { originalValues } from '../engine/twoPhase';
 import { isSkipValue } from './ratio';
+import { RegionGraph } from './RegionGraph';
 import { TableauGrid, type Status } from './TableauGrid';
 import { OriginalVariablesContext } from './variableKinds';
 
@@ -383,6 +386,15 @@ export function PracticePage() {
 
   const kindLabel = settings.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
+  // The graph: for regular problems with 2 variables. The path is the corner of each finished tableau.
+  const showGraph = !tp && problem.lp.objective.length === 2;
+  const graphPath: Point[] = showGraph
+    ? tutor.history.map((h) => {
+        const [x, y] = originalValues(h.tableau, 2);
+        return { x, y };
+      })
+    : [];
+
   return (
     <OriginalVariablesContext.Provider value={problem.lp.objective.length}>
     <main className="page">
@@ -431,19 +443,27 @@ export function PracticePage() {
         </span>
       </section>
 
-      <section className="card problem" aria-label="The problem">
-        <h2>Problem</h2>
-        <div className="lp">
-          {formatLP(problem.lp).map((line, k) => (
-            <div key={k} className={k === 0 ? 'lp-objective' : ''}>
-              {line}
+      <div className={showGraph ? 'top-row' : undefined}>
+        <section className="card problem" aria-label="The problem">
+          <h2>Problem</h2>
+          <div className="lp">
+            {formatLP(problem.lp).map((line, k) => (
+              <div key={k} className={k === 0 ? 'lp-objective' : ''}>
+                {line}
+              </div>
+            ))}
+            <div>
+              {problem.lp.objective.map((_, j) => `x${j + 1}`).join(', ')} {'>='} 0
             </div>
-          ))}
-          <div>
-            {problem.lp.objective.map((_, j) => `x${j + 1}`).join(', ')} {'>='} 0
           </div>
-        </div>
-      </section>
+        </section>
+        {showGraph && (
+          <section className="card graph" aria-label="Graph of the feasible region">
+            <h2>Graph</h2>
+            <RegionGraph lp={problem.lp} path={graphPath} />
+          </section>
+        )}
+      </div>
 
       <section className="card work" aria-live="polite">
         <div className="step-head">
