@@ -406,8 +406,9 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           </span>
         ) : path.length === 0 ? (
           <span>
-            The shaded area is the feasible region.{' '}
-            {twoPhase ? 'The path appears once you finish the Phase I tableau.' : 'Corners appear here as you pivot.'}
+            The shaded area is the feasible region. Its corners are the extreme points, which are exactly the
+            basic feasible solutions (BFS). Each pivot moves to an adjacent BFS. Your path is drawn here{' '}
+            {twoPhase ? 'once you finish the Phase I tableau.' : 'as you go.'}
           </span>
         ) : twoPhase ? (
           <>
@@ -435,7 +436,10 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
         )}
         {region.vertices.length > 0 && (
           <span>
-            The wedge at each corner is its cone. A corner is optimal when the arrow points into its cone.
+            The wedge at each extreme point is its normal cone: all nonnegative combinations of the outward
+            normals of the constraints that are active (tight) there. A BFS is optimal exactly when the improving
+            direction, {lp.goal === 'max' ? 'c' : '−c'} for a {lp.goal === 'max' ? 'max' : 'min'} problem, lies in
+            its normal cone. The arrow at the current BFS shows that direction.
           </span>
         )}
         {region.cutOff && <span> The region continues past the edge of the graph.</span>}
@@ -447,11 +451,11 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
         )}
         <span className="rg-key">
           <span className="rg-key-item">
-            <span className="rg-swatch rg-swatch-current" aria-hidden="true" /> current corner
+            <span className="rg-swatch rg-swatch-current" aria-hidden="true" /> {inPhase1 ? 'current point' : 'current BFS'}
           </span>
           {region.vertices.length > 0 && (
             <span className="rg-key-item">
-              <span className="rg-swatch rg-swatch-cone" aria-hidden="true" /> cone
+              <span className="rg-swatch rg-swatch-cone" aria-hidden="true" /> normal cone
             </span>
           )}
           {twoPhase && (
@@ -466,7 +470,7 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           )}
           {objective?.arrow && (
             <span className="rg-key-item">
-              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> {lp.goal === 'max' ? 'x0 increases this way' : 'x0 decreases this way'}
+              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> {lp.goal === 'max' ? 'improving direction c (x0 increases)' : 'improving direction −c (x0 decreases)'}
             </span>
           )}
         </span>
