@@ -83,13 +83,11 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   const xTicks = ticks(xMax);
   const yTicks = ticks(yMax);
 
-  // Objective line through the current corner, and an arrow toward lower x0 (direction -c).
-  let objective: { line: [number, number][] | null; arrow: [number, number, number, number] | null } | null = null;
+  // An arrow from the current corner toward lower x0 (direction -c).
+  let objective: { arrow: [number, number, number, number] | null } | null = null;
   // In Phase I the true objective isn't what's being minimized, so don't draw it yet.
   if (current && !inPhase1) {
     const [c1, c2] = lp.objective.map(num);
-    const value = num(objectiveAt(lp, current));
-    const line = c1 === 0 && c2 === 0 ? null : clipLine(c1, c2, value, xMax, yMax);
     // Direction of decrease in screen units, scaled to a fixed length.
     const dx = -c1 * (PW / xMax);
     const dy = c2 * (PH / yMax); // screen y points down
@@ -97,7 +95,7 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
     const [px, py] = sp(current);
     const arrow: [number, number, number, number] | null =
       len === 0 ? null : [px, py, px + (dx / len) * 46, py + (dy / len) * 46];
-    objective = { line, arrow };
+    objective = { arrow };
   }
 
   // Point labels: try the four diagonals, then straight right or left. Skip any spot that covers
@@ -249,15 +247,6 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
               />
             );
           })}
-          {objective?.line && (
-            <line
-              className="rg-objective"
-              x1={sx(objective.line[0][0])}
-              y1={sy(objective.line[0][1])}
-              x2={sx(objective.line[1][0])}
-              y2={sy(objective.line[1][1])}
-            />
-          )}
         </g>
         {lines.map((l) => {
           const seg = clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax);
@@ -409,7 +398,7 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
               <span className="rg-swatch rg-swatch-outside" aria-hidden="true" /> outside the region
             </span>
           )}
-          {objective && (
+          {objective?.arrow && (
             <span className="rg-key-item">
               <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> x0 decreases this way
             </span>

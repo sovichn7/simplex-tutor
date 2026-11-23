@@ -448,11 +448,6 @@ select:focus-visible {
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.rg-objective {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-  stroke-dasharray: 4 4;
-}
 .rg-obj-arrow {
   stroke: var(--muted);
   stroke-width: 2;
