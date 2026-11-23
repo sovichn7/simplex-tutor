@@ -1,54 +1,85 @@
-:root {
-  --bg: #f6f7f9;
-  --card: #ffffff;
-  --text: #1f2430;
-  --muted: #5c6475;
-  --border: #d9dde5;
-  --accent: #2f5bd3;
-  --accent-text: #ffffff;
-  --accent-soft: #e6edff;
-  --ok: #1d7a46;
-  --ok-soft: #e3f5ea;
-  --error: #b42318;
-  --error-soft: #fdecea;
-  --info: #7a5a00;
-  --info-soft: #fff6db;
-  --pivot: #e08a00;
-  --slack: #0f766e;
-  --slack-soft: #e6f6f4;
-  --temp: #9a5b00;
-  --temp-soft: #fdf1df;
+/* Simplex Tutor styles.
+   A quiet "textbook" look: warm paper background, serif headings, italic math variables with subscripts,
+   and color used only where it carries meaning (slack = teal, temporary y = amber, pivot / current = orange).
+   Fonts come from the computer (no downloads), so the one-file app works offline. */
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, 'Cascadia Mono', monospace;
+:root {
+  --bg: #f4f2ec;
+  --card: #ffffff;
+  --surface: #faf9f5;
+  --text: #1c2230;
+  --muted: #5d6474;
+  --faint: #8b91a0;
+  --border: #e4e1d8;
+  --border-strong: #cbc7bb;
+  --rule: #2a3142;
+
+  --accent: #3550cc;
+  --accent-hover: #2a42b3;
+  --accent-text: #ffffff;
+  --accent-soft: #eaedfb;
+  --accent-ring: rgb(53 80 204 / 0.28);
+
+  --ok: #17784b;
+  --ok-soft: #e7f4ec;
+  --error: #bf3a2f;
+  --error-soft: #fcecea;
+  --info: #876000;
+  --info-soft: #fbf3dc;
+
+  --pivot: #e07800;
+  --slack: #0d7a6e;
+  --slack-soft: #e7f4f1;
+  --temp: #a05c00;
+  --temp-soft: #fbf0de;
+
+  --shadow: 0 1px 2px rgb(28 34 48 / 0.05), 0 6px 20px -8px rgb(28 34 48 / 0.12);
+  --radius: 14px;
+
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --math: 'Cambria Math', Cambria, 'STIX Two Text', 'Latin Modern Roman', 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   color-scheme: light dark;
-  font: 16px/1.5 var(--sans);
+  font: 16px/1.55 var(--sans);
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14161b;
-    --card: #1c1f26;
-    --text: #e6e8ec;
-    --muted: #a0a7b4;
-    --border: #343946;
-    --accent: #7c9cff;
-    --accent-text: #0f1320;
-    --accent-soft: #24304f;
-    --ok: #5fd08f;
-    --ok-soft: #173326;
-    --error: #ff8a80;
-    --error-soft: #3a1d1b;
-    --info: #f2c94c;
-    --info-soft: #352c12;
-    --pivot: #ffb347;
-    --slack: #5eead4;
-    --slack-soft: #15302d;
-    --temp: #fbbf6a;
-    --temp-soft: #33270f;
+    --bg: #101217;
+    --card: #181b22;
+    --surface: #1c2028;
+    --text: #e8eaf0;
+    --muted: #a4aab7;
+    --faint: #7c8392;
+    --border: #2a2f3a;
+    --border-strong: #3b4250;
+    --rule: #c9cdd8;
+
+    --accent: #8fa2ff;
+    --accent-hover: #a6b5ff;
+    --accent-text: #0d1020;
+    --accent-soft: #222a47;
+    --accent-ring: rgb(143 162 255 / 0.35);
+
+    --ok: #62d394;
+    --ok-soft: #15301f;
+    --error: #ff8b80;
+    --error-soft: #3a1c1a;
+    --info: #f0c75a;
+    --info-soft: #33290f;
+
+    --pivot: #ffaa45;
+    --slack: #5fe0cb;
+    --slack-soft: #132c29;
+    --temp: #f6bb66;
+    --temp-soft: #31250f;
+
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -10px rgb(0 0 0 / 0.5);
   }
 }
 
@@ -58,33 +89,98 @@ body {
 }
 
 .page {
-  max-width: 960px;
+  max-width: 1000px;
   margin: 0 auto;
-  padding: 24px 16px 64px;
+  padding: 32px 20px 72px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
+/* ---------- math ---------- */
+
+/* Variables are italic, like in the textbook: x₁, x₂, y₁. */
+.math-var {
+  font-family: var(--math);
+  font-style: italic;
+  font-size: 1.08em;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+.math-var sub {
+  font-style: normal;
+  font-size: 0.68em;
+  line-height: 0;
+  margin-left: 0.04em;
+}
+.svg-var {
+  font-family: var(--math);
+  font-style: italic;
+}
+
+/* ---------- header ---------- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 4px 6px;
+}
+.brand-mark {
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+.brand-region {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.brand-path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand-dot {
+  fill: var(--accent);
+  stroke: var(--card);
+  stroke-width: 1.2;
+}
+.brand-current {
+  fill: var(--pivot);
+}
 .page-header h1 {
   margin: 0;
-  font-size: 2rem;
+  font-family: var(--serif);
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
 .subtitle {
   margin: 4px 0 0;
   color: var(--muted);
 }
 
-h2 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
-}
+/* ---------- cards ---------- */
 
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 16px;
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow);
+}
+h2 {
+  margin: 0 0 10px;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
 
 /* ---------- controls ---------- */
@@ -92,14 +188,38 @@ h2 {
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
+  align-items: flex-end;
+  gap: 14px 18px;
+  padding: 16px 22px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.controls-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .problem-id {
   margin-left: auto;
+  align-self: center;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-family: var(--mono);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 select,
@@ -109,49 +229,124 @@ button {
 }
 
 select {
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--card);
+  appearance: none;
+  padding: 7px 34px 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--card);
+  /* A small chevron, drawn in the muted text color. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) 52%,
+    calc(100% - 12px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
   color: var(--text);
+  cursor: pointer;
+}
+select:hover {
+  border-color: var(--faint);
 }
 
 button {
-  padding: 8px 16px;
-  border-radius: 8px;
+  padding: 8px 18px;
+  border-radius: 9px;
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--accent-text);
   cursor: pointer;
   font-weight: 600;
+  box-shadow: 0 1px 2px rgb(28 34 48 / 0.12);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
 }
 button:hover {
-  filter: brightness(1.08);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+button:active {
+  transform: translateY(1px);
 }
 button.secondary {
   background: transparent;
   color: var(--accent);
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
-button:disabled {
-  opacity: 0.5;
+button.secondary:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+button:disabled,
+button:disabled:hover {
+  opacity: 0.45;
   cursor: default;
-  filter: none;
+  background: transparent;
+  border-color: var(--border-strong);
+  transform: none;
 }
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+select:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
 /* ---------- problem ---------- */
 
+/* The problem is a grid so each variable's terms line up in a column, like the textbook. */
 .lp {
-  font-family: var(--mono);
-  line-height: 1.8;
+  display: grid;
+  justify-content: start;
+  align-items: baseline;
+  column-gap: 0.45em;
+  row-gap: 0.35em;
+  padding: 6px 2px 2px;
+  font-family: var(--math);
+  font-size: 1.15rem;
+  font-variant-numeric: lining-nums tabular-nums;
 }
-.lp > div:not(.lp-objective) {
-  padding-left: 2ch;
+.lp-row {
+  display: contents;
+}
+.lp-label {
+  padding-right: 0.6em;
+  font-family: var(--serif);
+  font-size: 0.95em;
+  color: var(--muted);
+}
+.lp > .lp-label:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.lp-op {
+  text-align: center;
+  min-width: 0.8em;
+  color: var(--muted);
+}
+.lp-term {
+  text-align: right;
+  white-space: nowrap;
+}
+.lp-sign {
+  padding: 0 0.3em;
+  text-align: center;
+}
+.lp-rhs {
+  text-align: right;
+}
+.lp-nonneg {
+  padding-top: 0.2em;
+  color: var(--muted);
+}
+.lp-nonneg .math-var {
+  color: var(--text);
 }
 
 /* ---------- your own problem ---------- */
@@ -160,125 +355,214 @@ select:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 20px;
-  margin-top: 12px;
+  margin-top: 14px;
+}
+.editor-size label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
 }
 .editor-grid .editor-objective td,
 .editor-grid .editor-objective th {
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--rule);
 }
 .editor-grid .editor-objective .row-label {
   color: var(--text);
   font-weight: 600;
 }
 .editor-grid select {
-  font-family: var(--mono);
+  padding: 5px 28px 5px 10px;
+  background-position:
+    calc(100% - 14px) 52%,
+    calc(100% - 9px) 52%;
 }
 
 /* ---------- step ---------- */
 
+.work {
+  padding-top: 22px;
+}
+.step-head h2 {
+  font-size: 1.45rem;
+  margin-bottom: 6px;
+}
 .step-head p {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
+  max-width: 72ch;
   color: var(--muted);
 }
 .step-tag {
   display: inline-block;
-  font-size: 0.8rem;
-  color: var(--muted);
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 4px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 10px;
+  margin-top: 16px;
 }
 
+/* Feedback callouts, each with a small round icon. */
 .feedback {
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border-left: 4px solid;
+  position: relative;
+  margin-top: 14px;
+  padding: 11px 14px 11px 44px;
+  border-radius: 10px;
+  border: 1px solid;
+  line-height: 1.5;
+}
+.feedback::before {
+  position: absolute;
+  left: 13px;
+  top: 11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--card);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
 }
 .feedback ul {
   margin: 0;
-  padding-left: 1.2em;
+  padding-left: 1.1em;
+}
+.feedback li + li {
+  margin-top: 4px;
 }
 .feedback.success {
   background: var(--ok-soft);
-  border-color: var(--ok);
-  margin: 0 0 12px;
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+  margin: 0 0 14px;
+}
+.feedback.success::before {
+  content: '✓';
+  background: var(--ok);
 }
 .feedback.error {
   background: var(--error-soft);
-  border-color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 35%, transparent);
+}
+.feedback.error::before {
+  content: '!';
+  background: var(--error);
 }
 .feedback.info {
   background: var(--info-soft);
-  border-color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 35%, transparent);
+}
+.feedback.info::before {
+  content: 'i';
+  background: var(--info);
+  font-family: var(--serif);
+  font-style: italic;
 }
 
 .hint {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .solution {
-  margin-top: 12px;
-  font-family: var(--mono);
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
 }
 .solution p {
   margin: 4px 0;
+}
+.solution strong {
+  display: inline-block;
+  min-width: 9.5em;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 /* ---------- tableau ---------- */
 
 .tableau-scroll {
   overflow-x: auto;
-  margin: 8px 0;
+  margin: 10px 0;
+  padding-bottom: 2px;
 }
 
 .tableau {
-  border-collapse: collapse;
-  font-family: var(--mono);
+  border-collapse: separate;
+  border-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 .tableau caption {
   text-align: left;
   color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.9rem;
-  padding-bottom: 4px;
+  font-size: 0.88rem;
+  padding-bottom: 6px;
 }
 .tableau th,
 .tableau td {
-  padding: 4px 6px;
+  padding: 5px 7px;
   text-align: center;
-  min-width: 3.5rem;
+  min-width: 3.6rem;
   border-bottom: 1px solid var(--border);
 }
 .tableau thead th {
-  font-weight: 600;
-  border-bottom: 2px solid var(--text);
+  padding-top: 7px;
+  padding-bottom: 6px;
+  font-weight: 500;
+  border-bottom: 2px solid var(--rule);
+  vertical-align: bottom;
 }
 .tableau .row-label {
-  min-width: 2.5rem;
-  color: var(--muted);
-  font-weight: 400;
+  min-width: 2.6rem;
+  color: var(--faint);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.tableau thead .row-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 .tableau .rhs {
-  border-left: 2px solid var(--text);
+  border-left: 2px solid var(--rule);
+}
+.tableau thead .rhs {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
 }
 .tableau .extra {
-  border-left: 2px dashed var(--border);
+  border-left: 2px dashed var(--border-strong);
 }
-/* Row 0 (the objective row) gets a line under it, like the textbook. */
+.tableau thead .extra {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+/* Row 0 (the objective row) gets a rule under it, like the textbook. */
 .tableau.has-objective tbody tr:first-child td,
 .tableau.has-objective tbody tr:first-child th {
-  border-bottom: 2px solid var(--text);
+  border-bottom: 2px solid var(--rule);
+}
+.tableau tbody tr:last-child td,
+.tableau tbody tr:last-child th {
+  border-bottom-color: var(--border-strong);
 }
 .tableau .row-selected td {
   background: var(--accent-soft);
@@ -286,6 +570,7 @@ select:focus-visible {
 .tableau button.pick.picked {
   background: var(--accent);
   color: var(--accent-text);
+  border-color: var(--accent);
 }
 
 /* Column kinds: original variables plain, slacks tinted teal, temporary (y) variables tinted amber.
@@ -298,13 +583,14 @@ select:focus-visible {
 }
 .tableau .var-kind {
   display: block;
+  margin-top: 1px;
   font-family: var(--sans);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   line-height: 1.2;
-  margin-top: 2px;
-  color: var(--muted);
+  text-transform: uppercase;
+  color: var(--faint);
 }
 .tableau .kind-slack .var-kind {
   color: var(--slack);
@@ -320,20 +606,29 @@ select:focus-visible {
   background: var(--accent-soft);
 }
 .tableau .pivot-cell {
-  outline: 3px solid var(--pivot);
-  outline-offset: -3px;
+  box-shadow: inset 0 0 0 3px var(--pivot);
+  border-radius: 6px;
   font-weight: 700;
 }
 
 .tableau input {
-  width: 4.5rem;
-  padding: 4px;
+  width: 4.6rem;
+  padding: 6px 4px;
   text-align: center;
-  font-family: var(--mono);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
   background: var(--card);
   color: var(--text);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.tableau input:hover {
+  border-color: var(--faint);
+}
+.tableau input:focus-visible {
+  border-color: var(--accent);
 }
 .tableau .cell-error input {
   border-color: var(--error);
@@ -341,27 +636,33 @@ select:focus-visible {
 }
 .tableau .cell-ok input {
   border-color: var(--ok);
+  background: var(--ok-soft);
 }
 
 .tableau button.pick {
-  padding: 2px 10px;
-  font-family: var(--mono);
+  padding: 3px 11px;
   font-weight: 600;
   background: var(--accent-soft);
   color: var(--accent);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: none;
 }
 
 /* Single-choice buttons (entering variable, leaving row): filled so they read as buttons. */
 .tableau button.pick.choose {
   background: var(--accent);
   color: var(--accent-text);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  border-color: var(--accent);
+  box-shadow: 0 1px 3px rgb(28 34 48 / 0.22);
   white-space: nowrap;
 }
 .tableau button.pick.choose:hover {
+  background: var(--accent-hover);
   transform: translateY(-1px);
-  box-shadow: 0 3px 6px rgb(0 0 0 / 0.3);
+  box-shadow: 0 4px 10px -2px rgb(28 34 48 / 0.3);
+}
+.tableau button.pick .math-var {
+  font-size: 1.05em;
 }
 /* Hovering a row's button highlights that row. */
 .tableau tr:has(button.choose:hover) td {
@@ -373,10 +674,10 @@ select:focus-visible {
 .choice-hint {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 9px 14px;
+  border-radius: 10px;
   background: var(--accent-soft);
   color: var(--text);
   font-weight: 600;
@@ -390,8 +691,8 @@ select:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 12px;
+  gap: 10px 12px;
+  margin-top: 14px;
 }
 .or-choice .or {
   color: var(--muted);
@@ -402,14 +703,14 @@ select:focus-visible {
 
 .top-row {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 .top-row > * {
   min-width: 0;
 }
-@media (min-width: 760px) {
+@media (min-width: 780px) {
   .top-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
     align-items: start;
   }
 }
@@ -420,54 +721,59 @@ select:focus-visible {
 .region-graph svg {
   display: block;
   width: 100%;
-  max-width: 520px;
+  max-width: 540px;
   height: auto;
+  margin: 0 auto;
   font-family: var(--sans);
+  overflow: visible;
 }
 .region-graph figcaption {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 6px;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
+}
+.region-graph figcaption > span:first-child {
+  color: var(--text);
 }
 .rg-grid {
   stroke: var(--border);
   stroke-width: 1;
 }
 .rg-axis {
-  stroke: var(--text);
-  stroke-width: 1.5;
+  stroke: var(--rule);
+  stroke-width: 1.4;
 }
 .rg-tick {
-  fill: var(--muted);
-  font-size: 11px;
+  fill: var(--faint);
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 .rg-axis-label {
   fill: var(--text);
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
 }
 .rg-region {
-  fill: var(--accent-soft);
+  fill: var(--accent);
+  fill-opacity: 0.1;
   stroke: none;
 }
 .rg-constraint {
   stroke: var(--slack);
-  stroke-width: 2;
+  stroke-width: 1.8;
 }
 .rg-equality {
   stroke-dasharray: 6 4;
 }
 .rg-line-label {
   fill: var(--slack);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
   paint-order: stroke;
   stroke: var(--card);
   stroke-width: 4px;
@@ -482,25 +788,26 @@ select:focus-visible {
 }
 .rg-cone {
   fill: var(--muted);
-  fill-opacity: 0.14;
+  fill-opacity: 0.12;
   stroke: var(--muted);
-  stroke-opacity: 0.5;
+  stroke-opacity: 0.45;
   stroke-width: 1;
 }
 .rg-cone-current {
   fill: var(--pivot);
-  fill-opacity: 0.22;
+  fill-opacity: 0.2;
   stroke: var(--pivot);
   stroke-opacity: 0.8;
 }
 .rg-vertex {
   fill: var(--card);
-  stroke: var(--text);
+  stroke: var(--rule);
   stroke-width: 1.5;
 }
 .rg-path {
   stroke: var(--accent);
   stroke-width: 2.5;
+  stroke-linecap: round;
 }
 .rg-path-head {
   fill: var(--accent);
@@ -513,7 +820,7 @@ select:focus-visible {
 .rg-region-line {
   fill: none;
   stroke: var(--accent);
-  stroke-opacity: 0.3;
+  stroke-opacity: 0.28;
   stroke-width: 9;
   stroke-linecap: round;
 }
@@ -537,7 +844,7 @@ select:focus-visible {
 .rg-current {
   fill: var(--pivot);
   stroke: var(--card);
-  stroke-width: 2;
+  stroke-width: 2.5;
 }
 .rg-point-label {
   fill: var(--text);
@@ -549,14 +856,21 @@ select:focus-visible {
   stroke-linejoin: round;
 }
 .rg-key {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 6px 8px;
+  padding-top: 2px;
 }
 .rg-key-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 .rg-swatch {
   display: inline-block;
@@ -598,19 +912,23 @@ select:focus-visible {
 }
 .tableau .no-ratio {
   display: inline-block;
-  min-width: 4.5rem;
-  color: var(--muted);
-  font-family: var(--sans);
+  min-width: 4.6rem;
+  color: var(--faint);
   font-size: 0.85rem;
   font-style: italic;
 }
 .tableau button.skip {
-  padding: 2px 8px;
-  font-size: 0.8rem;
+  padding: 3px 9px;
+  font-size: 0.78rem;
   font-weight: 600;
   background: transparent;
   color: var(--accent);
-  border-color: var(--border);
+  border-color: var(--border-strong);
+  box-shadow: none;
+}
+.tableau button.skip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 .tableau button.skip[aria-pressed='true'] {
   border-color: var(--accent);
@@ -620,18 +938,87 @@ select:focus-visible {
 
 .history details {
   border-top: 1px solid var(--border);
-  padding: 8px 0;
+}
+.history details:last-child {
+  border-bottom: 1px solid var(--border);
 }
 .history summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 4px;
   cursor: pointer;
-  font-weight: 600;
+  list-style: none;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.history summary::-webkit-details-marker {
+  display: none;
+}
+.history summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--faint);
+  border-bottom: 2px solid var(--faint);
+  transform: rotate(-45deg);
+  transition: transform 150ms ease;
+  flex: none;
+}
+.history details[open] summary::before {
+  transform: rotate(45deg);
+}
+.history summary:hover {
+  color: var(--accent);
+}
+.history details[open] {
+  padding-bottom: 8px;
 }
 
+/* ---------- small screens ---------- */
+
 @media (max-width: 600px) {
+  .page {
+    padding: 20px 14px 56px;
+    gap: 14px;
+  }
   .page-header h1 {
-    font-size: 1.6rem;
+    font-size: 1.7rem;
+  }
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .field select {
+    width: 100%;
+  }
+  .controls-actions {
+    grid-column: 1 / -1;
+  }
+  .controls-actions button {
+    flex: 1;
   }
   .problem-id {
+    grid-column: 1 / -1;
+    justify-self: start;
     margin-left: 0;
+  }
+  .lp {
+    font-size: 1.05rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }

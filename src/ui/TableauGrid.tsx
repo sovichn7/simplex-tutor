@@ -5,6 +5,7 @@
 import { useContext } from 'react';
 import type { CellStatus } from '../engine/checker';
 import { isSkipValue } from './ratio';
+import { Var } from './MathText';
 import { KIND_LABEL, OriginalVariablesContext, variableKind, type VariableKind } from './variableKinds';
 
 export type Status = CellStatus | 'should-skip' | 'should-not-skip' | null;
@@ -42,6 +43,9 @@ interface Props {
   extraColumn?: ExtraColumn;
   caption?: string;
 }
+
+/** Shown numbers use a true minus sign (−3), which reads better than a hyphen. Inputs keep what was typed. */
+const showNumber = (v: string) => v.replace(/^-/, '−');
 
 const statusClass = (s: Status | undefined) => (s && s !== 'correct' ? 'cell-error' : s === 'correct' ? 'cell-ok' : '');
 
@@ -97,10 +101,10 @@ export function TableauGrid({
                       aria-label={`Choose ${name}`}
                       onClick={() => onPickColumn(j)}
                     >
-                      {name}
+                      <Var name={name} />
                     </button>
                   ) : (
-                    name
+                    <Var name={name} />
                   )}
                   {kinds[j] && kinds[j] !== 'objective' && (
                     <span className="var-kind">{KIND_LABEL[kinds[j]!]}</span>
@@ -162,7 +166,7 @@ export function TableauGrid({
                           spellCheck={false}
                         />
                       ) : (
-                        value
+                        showNumber(value)
                       )}
                     </td>
                   );
@@ -186,7 +190,7 @@ function ExtraCell({ column, k, rowLabel }: { column: ExtraColumn; k: number; ro
   const value = column.values[k];
   const skipped = isSkipValue(value);
   if (!column.onChange) {
-    return <>{skipped ? <span className="no-ratio">no ratio</span> : value}</>;
+    return <>{skipped ? <span className="no-ratio">no ratio</span> : showNumber(value)}</>;
   }
   return (
     <span className="ratio-cell">

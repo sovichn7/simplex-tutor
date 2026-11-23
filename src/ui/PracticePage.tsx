@@ -3,7 +3,7 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { generateProblem, type ProblemKind } from '../engine/generator';
-import { formatLP, type LinearProgram } from '../engine/problem';
+import type { LinearProgram } from '../engine/problem';
 import { basicSolution, columnValues, ratios, rhsIndex, type Goal, type Tableau } from '../engine/tableau';
 import {
   answerFor,
@@ -25,6 +25,8 @@ import {
 import { simplexPath } from '../engine/geometry';
 import { checkCustomProblem, decodeLP, encodeLP, toCustomInput } from '../engine/custom';
 import { ProblemEditor } from './ProblemEditor';
+import { ProblemView } from './ProblemView';
+import { MathText, Var } from './MathText';
 import { isSkipValue } from './ratio';
 import { RegionGraph } from './RegionGraph';
 import { TableauGrid, type Status } from './TableauGrid';
@@ -425,13 +427,23 @@ export function PracticePage() {
     <OriginalVariablesContext.Provider value={problem.lp.objective.length}>
     <main className="page">
       <header className="page-header">
-        <h1>Simplex Tutor</h1>
-        <p className="subtitle">Practice the simplex method one step at a time.</p>
+        <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <polygon className="brand-region" points="5,35 5,19 15,7 31,5 37,21 29,35" />
+          <polyline className="brand-path" points="5,35 5,19 15,7 31,5" />
+          <circle className="brand-dot" cx="5" cy="35" r="2.6" />
+          <circle className="brand-dot" cx="5" cy="19" r="2.6" />
+          <circle className="brand-dot" cx="15" cy="7" r="2.6" />
+          <circle className="brand-dot brand-current" cx="31" cy="5" r="3.4" />
+        </svg>
+        <div>
+          <h1>Simplex Tutor</h1>
+          <p className="subtitle">Practice the simplex method one step at a time.</p>
+        </div>
       </header>
 
       <section className="card controls" aria-label="Problem settings">
-        <label>
-          Type{' '}
+        <label className="field">
+          <span className="field-label">Type</span>
           <select
             value={settings.kind}
             onChange={(e) => newProblem({ ...settings, kind: e.target.value as ProblemKind })}
@@ -440,8 +452,8 @@ export function PracticePage() {
             <option value="two-phase">Two-phase</option>
           </select>
         </label>
-        <label>
-          Goal{' '}
+        <label className="field">
+          <span className="field-label">Goal</span>
           <select
             value={settings.goal}
             onChange={(e) => newProblem({ ...settings, goal: e.target.value as Goal })}
@@ -450,8 +462,8 @@ export function PracticePage() {
             <option value="max">Max</option>
           </select>
         </label>
-        <label>
-          Variables{' '}
+        <label className="field">
+          <span className="field-label">Variables</span>
           <select
             value={settings.variables}
             onChange={(e) => newProblem({ ...settings, variables: Number(e.target.value) })}
@@ -460,8 +472,8 @@ export function PracticePage() {
             <option value={3}>3</option>
           </select>
         </label>
-        <label>
-          Constraints{' '}
+        <label className="field">
+          <span className="field-label">Constraints</span>
           <select
             value={settings.constraints}
             onChange={(e) => newProblem({ ...settings, constraints: Number(e.target.value) })}
@@ -471,12 +483,14 @@ export function PracticePage() {
             <option value={4}>4</option>
           </select>
         </label>
-        <button type="button" onClick={() => newProblem()}>
-          New problem
-        </button>
-        <button type="button" className="secondary" onClick={() => setEditing(true)} disabled={editing}>
-          Make your own
-        </button>
+        <div className="controls-actions">
+          <button type="button" onClick={() => newProblem()}>
+            New problem
+          </button>
+          <button type="button" className="secondary" onClick={() => setEditing(true)} disabled={editing}>
+            Make your own
+          </button>
+        </div>
         <span className="problem-id">
           {problem.seed === null ? `${kindLabel} · your own problem` : `${kindLabel} #${problem.seed}`}
         </span>
@@ -490,16 +504,7 @@ export function PracticePage() {
       <div className={showGraph ? 'top-row' : undefined}>
         <section className="card problem" aria-label="The problem">
           <h2>Problem</h2>
-          <div className="lp">
-            {formatLP(problem.lp).map((line, k) => (
-              <div key={k} className={k === 0 ? 'lp-objective' : ''}>
-                {line}
-              </div>
-            ))}
-            <div>
-              {problem.lp.objective.map((_, j) => `x${j + 1}`).join(', ')} {'>='} 0
-            </div>
-          </div>
+          <ProblemView lp={problem.lp} />
         </section>
         {showGraph && (
           <section className="card graph" aria-label="Graph of the feasible region">
@@ -518,11 +523,19 @@ export function PracticePage() {
                 ? `Phase ${tp.phase === 2 || step.kind === 'phase2-row0' || step.kind === 'phase2-fix' ? 'II' : 'I'} · pivots so far: ${tutor.pivots}`
                 : `Pivots so far: ${tutor.pivots}`}
           </span>
-          <h2>{info.title}</h2>
-          <p>{info.text}</p>
+          <h2>
+            <MathText text={info.title} />
+          </h2>
+          <p>
+            <MathText text={info.text} />
+          </p>
         </div>
 
-        {lastSuccess && <div className="feedback success">{lastSuccess}</div>}
+        {lastSuccess && (
+          <div className="feedback success">
+            <MathText text={lastSuccess} />
+          </div>
+        )}
 
         {gridStep()}
         {rowsStep()}
@@ -588,7 +601,9 @@ export function PracticePage() {
               }}
             />
             <div className="or-choice">
-              <span className="or">Or, if no row limits {t.columns[step.col]}:</span>
+              <span className="or">
+                Or, if no row limits <Var name={t.columns[step.col]} />:
+              </span>
               <button type="button" className="secondary" onClick={() => pickLeaving('unbounded')}>
                 It's unbounded
               </button>
@@ -627,11 +642,13 @@ export function PracticePage() {
         {feedback && (
           <div className={`feedback ${feedback.tone}`} role={feedback.tone === 'error' ? 'alert' : undefined}>
             {feedback.messages.length === 1 ? (
-              feedback.messages[0]
+              <MathText text={feedback.messages[0]} />
             ) : (
               <ul>
                 {feedback.messages.map((msg, k) => (
-                  <li key={k}>{msg}</li>
+                  <li key={k}>
+                    <MathText text={msg} />
+                  </li>
                 ))}
               </ul>
             )}
@@ -644,7 +661,11 @@ export function PracticePage() {
           <h2>Your work so far</h2>
           {tutor.history.map((h, k) => (
             <details key={k}>
-              <summary>{h.label}</summary>
+              <summary>
+                <span>
+                  <MathText text={h.label} />
+                </span>
+              </summary>
               <TableauGrid columns={h.tableau.columns} values={tableauAsText(h.tableau)} />
             </details>
           ))}
@@ -657,6 +678,9 @@ export function PracticePage() {
   );
 }
 
+/** Shown numbers use a true minus sign (−22.5). */
+const showNumber = (v: string) => v.replace(/^-/, '−');
+
 function Solution({ tutor }: { tutor: TutorState }) {
   const t = tutor.tableau;
   const xb = basicSolution(t);
@@ -665,18 +689,21 @@ function Solution({ tutor }: { tutor: TutorState }) {
   return (
     <div className="solution">
       <p>
-        <strong>Basic solution:</strong> x<sub>B</sub> = ({xb.map((v) => v.name).join(', ')}) = (
-        {xb.map((v) => v.value.toString()).join(', ')})
+        <strong>Basic solution:</strong> <var className="math-var">x</var>
+        <sub>B</sub> = (<MathText text={xb.map((v) => v.name).join(', ')} />) = (
+        {xb.map((v) => showNumber(v.value.toString())).join(', ')})
       </p>
       <p>
         <strong>Optimal point:</strong>{' '}
-        {values
-          .slice(1, n + 1)
-          .map((v, j) => `x${j + 1} = ${v}`)
-          .join(', ')}
+        <MathText
+          text={values
+            .slice(1, n + 1)
+            .map((v, j) => `x${j + 1} = ${showNumber(v.toString())}`)
+            .join(', ')}
+        />
       </p>
       <p>
-        <strong>{tutor.lp.goal === 'max' ? 'Maximum' : 'Minimum'} value:</strong> x0 = {t.rows[0][rhsIndex(t)].toString()}
+        <strong>{tutor.lp.goal === 'max' ? 'Maximum' : 'Minimum'} value:</strong> <Var name="x0" /> = {showNumber(t.rows[0][rhsIndex(t)].toString())}
       </p>
     </div>
   );

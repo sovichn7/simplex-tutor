@@ -17,6 +17,8 @@ import {
   type Point,
 } from '../engine/geometry';
 import type { LinearProgram } from '../engine/problem';
+import { MathText, Var } from './MathText';
+import { svgMath } from './svgMath';
 
 interface Props {
   lp: LinearProgram;
@@ -34,7 +36,8 @@ const PW = W - M.left - M.right;
 const PH = H - M.top - M.bottom;
 
 const num = (f: Fraction) => Number(f.num) / Number(f.den);
-const fmt = (f: Fraction) => f.toString();
+/** Numbers as shown on the graph, with a true minus sign (−3). */
+const fmt = (f: Fraction) => f.toString().replace(/^-/, '−');
 
 /** About 5 evenly spaced "nice" ticks from 0 to max. */
 function ticks(max: number): number[] {
@@ -203,20 +206,52 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
     const [x, y] = sp(v);
     taken.push([x - CONE_R, y - CONE_R, x + CONE_R, y + CONE_R]);
   }
-  /** Where to put a constraint line's label: the middle of its visible part, or slid along it if that's taken. */
-  const lineLabelAt = (seg: [number, number][], text: string): [number, number] => {
+  /**
+   * Where to put a constraint line's label: beside the middle of its visible part, on the side where the
+   * line falls away (up and right of a line going down, up and left of a line going up), so the line never
+   * runs through the text. If that spot is taken, slide along the line, then try a little higher or below.
+   */
+  type LineLabel = { x: number; y: number; anchor: 'start' | 'middle' | 'end' };
+  // Every visible constraint line on screen, so a label can stay off all of them.
+  const screenSegments = lines
+    .map((l) => clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax))
+    .filter((seg): seg is [number, number][] => seg !== null)
+    .map((seg) => seg.map(([a, b]) => [sx(a), sy(b)] as const));
+  const touchesLine = (box: Box) =>
+    screenSegments.some(([[x1, y1], [x2, y2]]) => {
+      for (let k = 0; k <= 60; k++) {
+        const x = x1 + ((x2 - x1) * k) / 60;
+        const y = y1 + ((y2 - y1) * k) / 60;
+        if (x > box[0] - 2 && x < box[2] + 2 && y > box[1] - 2 && y < box[3] + 2) return true;
+      }
+      return false;
+    });
+  const lineLabelAt = (seg: [number, number][], text: string): LineLabel => {
     const w = text.length * 7.2;
-    let best: [number, number] | null = null;
-    // Just above the line first; if every spot along it is taken, a little higher, then below it.
-    for (const lift of [0, -14, 16]) {
-      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
-        const x = Math.min(Math.max(sx(seg[0][0] + (seg[1][0] - seg[0][0]) * t), M.left + 28), M.left + PW - 28);
-        const y = Math.min(Math.max(sy(seg[0][1] + (seg[1][1] - seg[0][1]) * t) + lift, M.top + 14), M.top + PH - 8);
-        best ??= [x, y];
-        const box: Box = [x - w / 2, y - 6 - 11, x + w / 2, y - 6 + 3];
-        if (!taken.some((b) => overlaps(box, b))) {
+    const dx = sx(seg[1][0]) - sx(seg[0][0]);
+    const dy = sy(seg[1][1]) - sy(seg[0][1]);
+    const flat = Math.abs(dy) < Math.abs(dx) * 0.08;
+    const steep = Math.abs(dx) < Math.abs(dy) * 0.08;
+    // Screen y grows downward, so dx * dy > 0 means the line goes down to the right.
+    const anchor: LineLabel['anchor'] = flat ? 'middle' : steep || dx * dy > 0 ? 'start' : 'end';
+    const offsetX = anchor === 'start' ? 6 : anchor === 'end' ? -6 : 0;
+    const offsetY = steep ? 4 : -7;
+    let best: LineLabel | null = null;
+    for (const lift of [0, -14, 18]) {
+      for (const t of [0.5, 0.35, 0.65, 0.2, 0.8, 0.12, 0.88]) {
+        const px = sx(seg[0][0] + (seg[1][0] - seg[0][0]) * t) + offsetX;
+        const py = sy(seg[0][1] + (seg[1][1] - seg[0][1]) * t) + offsetY + lift;
+        const left = anchor === 'start' ? px : anchor === 'end' ? px - w : px - w / 2;
+        // Keep the whole label inside the plot.
+        const shift = Math.max(0, M.left + 4 - left) - Math.max(0, left + w - (M.left + PW - 4));
+        const x = px + shift;
+        const y = Math.min(Math.max(py, M.top + 14), M.top + PH - 6);
+        const label = { x, y, anchor };
+        best ??= label;
+        const box: Box = [left + shift, y - 13, left + shift + w, y + 4];
+        if (!taken.some((b) => overlaps(box, b)) && !touchesLine(box)) {
           taken.push(box);
-          return [x, y];
+          return label;
         }
       }
     }
@@ -297,10 +332,10 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           const seg = clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax);
           if (!seg) return null;
           const text = l.zeroVariable ? `${l.zeroVariable} = 0` : `row ${l.constraint}`;
-          const [x, y] = lineLabelAt(seg, text);
+          const { x, y, anchor } = lineLabelAt(seg, text);
           return (
-            <text key={`lbl${l.constraint}`} className="rg-line-label" x={x} y={y} textAnchor="middle" dy="-6">
-              {text}
+            <text key={`lbl${l.constraint}`} className="rg-line-label" x={x} y={y} textAnchor={anchor}>
+              {svgMath(text)}
             </text>
           );
         })}
@@ -319,10 +354,10 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           </text>
         ))}
         <text className="rg-axis-label" x={M.left + PW} y={H - 4} textAnchor="end">
-          x1
+          {svgMath('x1')}
         </text>
         <text className="rg-axis-label" x={12} y={M.top + 10} textAnchor="start">
-          x2
+          {svgMath('x2')}
         </text>
 
         {/* optimality cones: a corner is optimal when the arrow points into its cone. Not clipped to the
@@ -414,39 +449,52 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           <>
             <span>
               Phase I: {phase1.map(pt).join(' → ')}
-              {inPhase1 && current && <> · Phase I x0 = {fmt(current.x0)}</>}
+              {inPhase1 && current && (
+                <>
+                  {' '}
+                  · Phase I <Var name="x0" /> = {fmt(current.x0)}
+                </>
+              )}
             </span>
             {phase2.length > 0 && current && (
               <span>
-                Phase II: {[phase1[phase1.length - 1], ...phase2].map(pt).join(' → ')} · x0 = {fmt(current.x0)}
+                Phase II: {[phase1[phase1.length - 1], ...phase2].map(pt).join(' → ')} · <Var name="x0" /> ={' '}
+                {fmt(current.x0)}
               </span>
             )}
           </>
         ) : (
           <span>
             Path: {path.map(pt).join(' → ')}
-            {current && <> · x0 = {fmt(objectiveAt(lp, current))}</>}
+            {current && (
+              <>
+                {' '}
+                · <Var name="x0" /> = {fmt(objectiveAt(lp, current))}
+              </>
+            )}
           </span>
         )}
         {twoPhase && inPhase1 && !infeasible && (
           <span>
-            In Phase I the path can leave the region: the temporary variables y make up the difference. Once
-            Phase I x0 = 0, every y is 0 and the point is feasible.
+            In Phase I the path can leave the region: the temporary variables <var className="math-var">y</var> make
+            up the difference. Once Phase I <Var name="x0" /> = 0, every <var className="math-var">y</var> is 0 and the
+            point is feasible.
           </span>
         )}
         {region.vertices.length > 0 && (
           <span>
             The wedge at each extreme point is its normal cone: all nonnegative combinations of the outward
             normals of the constraints that are active (tight) there. A BFS is optimal exactly when the improving
-            direction, {lp.goal === 'max' ? 'c' : '−c'} for a {lp.goal === 'max' ? 'max' : 'min'} problem, lies in
+            direction, {lp.goal === 'max' ? '' : '−'}
+            <var className="math-var">c</var> for a {lp.goal === 'max' ? 'max' : 'min'} problem, lies in
             its normal cone. The arrow at the current BFS shows that direction.
           </span>
         )}
         {region.cutOff && <span> The region continues past the edge of the graph.</span>}
         {offGraph.length > 0 && (
           <span>
-            {offGraph.join(' and ')} {offGraph.length === 1 ? 'is' : 'are'} off the graph: those constraints
-            don't limit this region.
+            <MathText text={offGraph.join(' and ')} /> {offGraph.length === 1 ? 'is' : 'are'} off the graph:{' '}
+            {offGraph.length === 1 ? "that constraint doesn't" : "those constraints don't"} limit this region.
           </span>
         )}
         <span className="rg-key">
@@ -470,7 +518,8 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           )}
           {objective?.arrow && (
             <span className="rg-key-item">
-              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> {lp.goal === 'max' ? 'improving direction c (x0 increases)' : 'improving direction −c (x0 decreases)'}
+              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> improving direction {lp.goal === 'max' ? '' : '−'}
+              <var className="math-var">c</var> (<Var name="x0" /> {lp.goal === 'max' ? 'increases' : 'decreases'})
             </span>
           )}
         </span>

@@ -11,6 +11,7 @@ import {
 import { Fraction } from '../engine/fraction';
 import type { LinearProgram, Sense } from '../engine/problem';
 import type { Goal } from '../engine/tableau';
+import { Var } from './MathText';
 
 interface Props {
   /** What the boxes start with (e.g. the problem on screen). */
@@ -115,7 +116,7 @@ export function ProblemEditor({ initial, onStart, onCancel }: Props) {
                 <th className="row-label" />
                 {range(n).map((j) => (
                   <th key={j} scope="col">
-                    x{j + 1}
+                    <Var name={`x${j + 1}`} />
                   </th>
                 ))}
                 <th scope="col" />
