@@ -72,7 +72,9 @@ export function Confetti() {
     let frame = 0;
     const tick = (now: number) => {
       const t = now - start;
-      ctx.clearRect(0, 0, w, h);
+      // Redraw from scratch each frame. Clear the window's current size, which changes if it's resized
+      // during the burst.
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       const fade = Math.max(0, 1 - Math.max(0, t - DURATION_MS * 0.65) / (DURATION_MS * 0.35));
       for (const p of pieces) {
         p.vy += 0.32; // gravity
