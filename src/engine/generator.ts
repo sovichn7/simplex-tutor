@@ -30,9 +30,13 @@ const pick = <T>(rng: Rng, items: readonly T[]) => items[Math.floor(rng() * item
 
 export type ProblemKind = 'standard' | 'two-phase';
 export type Outcome = 'optimal' | 'unbounded' | 'infeasible';
+/** 'mix' picks min or max from the seed. */
+export type GoalOption = 'min' | 'max' | 'mix';
 
 export interface GeneratorOptions {
   kind: ProblemKind;
+  /** Minimize, maximize, or either (picked from the seed). */
+  goal: GoalOption;
   /** 'standard' problems can be optimal or unbounded; 'two-phase' problems can be optimal or infeasible. */
   outcome: Outcome;
   variables: number;
@@ -54,6 +58,7 @@ export interface GeneratorOptions {
 
 export const DEFAULT_OPTIONS: GeneratorOptions = {
   kind: 'standard',
+  goal: 'min',
   outcome: 'optimal',
   variables: 2,
   constraints: 3,
@@ -177,6 +182,22 @@ function acceptTwoPhase(lp: LinearProgram, o: GeneratorOptions): TwoPhaseResult 
   return result;
 }
 
+// ---------- max problems ----------
+
+/**
+ * Turn min c·x into max (-c)·x, with the same constraints. Solved with the max rules, every tableau is the
+ * same except row 0 changes sign, so the pivots (and the nice numbers) are exactly the same.
+ */
+export function asMax(lp: LinearProgram): LinearProgram {
+  return { ...lp, objective: lp.objective.map((v) => v.neg()), goal: 'max' };
+}
+
+function wantsMax(goal: GoalOption, seed: number): boolean {
+  if (goal !== 'mix') return goal === 'max';
+  // Its own random stream, so the problem itself is the same as for 'min' and 'max'.
+  return seededRandom(seed ^ 0x5bd1e995)() < 0.5;
+}
+
 // ---------- public entry point ----------
 
 /**
@@ -200,11 +221,19 @@ export function generateProblem(options: Partial<GeneratorOptions> = {}, seed?: 
     if (o.kind === 'standard') {
       const lp = randomStandardLP(rng, o);
       const result = acceptStandard(lp, o);
-      if (result) return { kind: 'standard', seed: usedSeed, lp, result, attempts: attempt };
+      if (result) {
+        if (!wantsMax(o.goal, usedSeed)) return { kind: 'standard', seed: usedSeed, lp, result, attempts: attempt };
+        const max = asMax(lp);
+        return { kind: 'standard', seed: usedSeed, lp: max, result: solve(initialTableau(max), 50), attempts: attempt };
+      }
     } else {
       const lp = randomTwoPhaseLP(rng, o);
       const result = acceptTwoPhase(lp, o);
-      if (result) return { kind: 'two-phase', seed: usedSeed, lp, result, attempts: attempt };
+      if (result) {
+        if (!wantsMax(o.goal, usedSeed)) return { kind: 'two-phase', seed: usedSeed, lp, result, attempts: attempt };
+        const max = asMax(lp);
+        return { kind: 'two-phase', seed: usedSeed, lp: max, result: solveTwoPhase(max), attempts: attempt };
+      }
     }
   }
   throw new Error(`Couldn't find a nice ${o.kind} problem in ${o.maxAttempts} attempts; try looser options`);

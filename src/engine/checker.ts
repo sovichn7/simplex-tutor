@@ -10,6 +10,8 @@ import {
   basicColumns,
   chooseEntering,
   chooseLeaving,
+  goalOf,
+  isImproving,
   pivot,
   ratios,
   rhsIndex,
@@ -132,12 +134,17 @@ export interface ChoiceCheck {
  */
 export function checkEntering(t: Tableau, choice: number | 'optimal'): ChoiceCheck {
   const expected = chooseEntering(t);
+  const max = goalOf(t) === 'max';
+  // Words that depend on whether x0 is minimized or maximized.
+  const w = max
+    ? { sign: 'negative', best: 'most negative', improve: 'raise', other: 'zero or positive' }
+    : { sign: 'positive', best: 'largest positive', improve: 'lower', other: 'zero or negative' };
   if (choice === 'optimal') {
     return expected === null
-      ? { correct: true, message: 'Right: no row-0 entry is positive, so the tableau is optimal.' }
+      ? { correct: true, message: `Right: no row-0 entry is ${w.sign}, so the tableau is optimal.` }
       : {
           correct: false,
-          message: 'Not optimal yet: row 0 still has a positive entry, so some variable can lower x0.',
+          message: `Not optimal yet: row 0 still has a ${w.sign} entry, so some variable can ${w.improve} x0.`,
         };
   }
   const name = t.columns[choice];
@@ -147,31 +154,33 @@ export function checkEntering(t: Tableau, choice: number | 'optimal'): ChoiceChe
   if (expected === null) {
     return {
       correct: false,
-      message: 'Every row-0 entry is zero or negative, so the tableau is already optimal. No variable enters.',
+      message: `Every row-0 entry is ${w.other}, so the tableau is already optimal. No variable enters.`,
     };
   }
   if (choice === expected) {
-    return { correct: true, message: `Right: ${name} has the largest positive row-0 entry, ${t.rows[0][choice]}.` };
+    return { correct: true, message: `Right: ${name} has the ${w.best} row-0 entry, ${t.rows[0][choice]}.` };
   }
   const value = t.rows[0][choice];
   if (basicColumns(t).includes(choice)) {
     return { correct: false, message: `${name} is already basic, so it can't enter.` };
   }
-  if (!value.isPositive()) {
+  if (!isImproving(t, value)) {
     return {
       correct: false,
-      message: `${name}'s row-0 entry is ${value}. Only a positive entry (a negative reduced cost) lowers x0.`,
+      message: max
+        ? `${name}'s row-0 entry is ${value}. In a max problem, only a negative entry raises x0.`
+        : `${name}'s row-0 entry is ${value}. Only a positive entry (a negative reduced cost) lowers x0.`,
     };
   }
   if (value.equals(t.rows[0][expected])) {
     return {
       correct: false,
-      message: `${name} ties for the largest positive row-0 entry. Bland's rule breaks ties by picking the lowest-index variable.`,
+      message: `${name} ties for the ${w.best} row-0 entry. Bland's rule breaks ties by picking the lowest-index variable.`,
     };
   }
   return {
     correct: false,
-    message: `${name} would lower x0 too, but the rule is to pick the largest positive row-0 entry.`,
+    message: `${name} would ${w.improve} x0 too, but the rule is to pick the ${w.best} row-0 entry.`,
   };
 }
 

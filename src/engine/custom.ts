@@ -5,14 +5,16 @@
 
 import { Fraction } from './fraction';
 import { initialTableau, needsTwoPhase, type Constraint, type LinearProgram, type Sense } from './problem';
-import { solve } from './tableau';
+import { solve, type Goal } from './tableau';
 import { solveTwoPhase } from './twoPhase';
 
 export const MAX_VARIABLES = 5;
 export const MAX_CONSTRAINTS = 6;
 
 export interface CustomInput {
-  /** One entry per variable: the objective coefficients of min c·x. */
+  /** Minimize or maximize. Missing means min. */
+  goal?: Goal;
+  /** One entry per variable: the objective coefficients of c·x. */
   objective: string[];
   constraints: { coefficients: string[]; sense: Sense; rhs: string }[];
 }
@@ -49,7 +51,9 @@ export function readCustomProblem(input: CustomInput): ReadResult {
     messages.push('Every constraint needs one coefficient per variable.');
   }
 
-  return messages.length > 0 ? { ok: false, messages } : { ok: true, lp: { objective, constraints } };
+  if (messages.length > 0) return { ok: false, messages };
+  const lp: LinearProgram = { objective, constraints };
+  return { ok: true, lp: input.goal === 'max' ? { ...lp, goal: 'max' } : lp };
 }
 
 export type CustomCheck =
@@ -95,15 +99,20 @@ const LOOPS =
 
 const SENSES: Sense[] = ['<=', '>=', '='];
 
-/** A short text form of a problem, e.g. "25,-40;3,1<=200;-2,5<=500". The objective comes first. */
+/**
+ * A short text form of a problem, e.g. "25,-40;3,1<=200;-2,5<=500". The objective comes first,
+ * with "max:" in front for a max problem.
+ */
 export function encodeLP(lp: LinearProgram): string {
   const list = (vs: readonly Fraction[]) => vs.map((v) => v.toString()).join(',');
-  return [list(lp.objective), ...lp.constraints.map((c) => `${list(c.coefficients)}${c.sense}${c.rhs}`)].join(';');
+  const goal = lp.goal === 'max' ? 'max:' : '';
+  return [goal + list(lp.objective), ...lp.constraints.map((c) => `${list(c.coefficients)}${c.sense}${c.rhs}`)].join(';');
 }
 
 /** Read the text form back. Returns null if it isn't a valid problem. */
 export function decodeLP(text: string): LinearProgram | null {
-  const parts = text.split(';');
+  const max = text.startsWith('max:');
+  const parts = (max ? text.slice(4) : text).split(';');
   if (parts.length < 2) return null;
   const numbers = (s: string): Fraction[] | null => {
     const vs = s.split(',').map((t) => Fraction.parse(t));
@@ -121,13 +130,14 @@ export function decodeLP(text: string): LinearProgram | null {
     constraints.push({ coefficients, sense: m[2] as Sense, rhs });
   }
   if (constraints.length > MAX_CONSTRAINTS) return null;
-  return { objective, constraints };
+  return max ? { objective, constraints, goal: 'max' } : { objective, constraints };
 }
 
 /** The problem as editor boxes, e.g. to start the editor from the problem on screen. */
 export function toCustomInput(lp: LinearProgram): CustomInput {
   const show = (v: Fraction) => v.toString();
   return {
+    goal: lp.goal ?? 'min',
     objective: lp.objective.map(show),
     constraints: lp.constraints.map((c) => ({
       coefficients: c.coefficients.map(show),

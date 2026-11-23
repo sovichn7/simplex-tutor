@@ -2,7 +2,7 @@
 // Handles both regular problems and two-phase problems.
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { generateProblem, type ProblemKind } from '../engine/generator';
+import { generateProblem, type GoalOption, type ProblemKind } from '../engine/generator';
 import { formatLP, type LinearProgram } from '../engine/problem';
 import { basicSolution, columnValues, ratios, rhsIndex, type Tableau } from '../engine/tableau';
 import {
@@ -32,6 +32,7 @@ import { OriginalVariablesContext } from './variableKinds';
 
 interface Settings {
   kind: ProblemKind;
+  goal: GoalOption;
   variables: number;
   constraints: number;
 }
@@ -62,6 +63,7 @@ function readUrl(): { settings: Settings; seed?: number; custom?: Problem } {
     custom,
     settings: {
       kind: params.get('k') === 't' ? 'two-phase' : 'standard',
+      goal: (['min', 'max', 'mix'] as const).find((g) => g === params.get('g')) ?? 'min',
       variables: num('v', [2, 3], 2),
       constraints: num('c', [2, 3, 4], 3),
     },
@@ -73,6 +75,7 @@ function makeProblem(settings: Settings, seed?: number): Problem {
   const p = generateProblem(
     {
       kind: settings.kind,
+      goal: settings.goal,
       variables: settings.variables,
       constraints: settings.constraints,
       minPivots: settings.kind === 'standard' && settings.constraints === 2 ? 1 : 2,
@@ -83,6 +86,7 @@ function makeProblem(settings: Settings, seed?: number): Problem {
   url.searchParams.delete('p');
   url.searchParams.set('seed', String(p.seed));
   url.searchParams.set('k', settings.kind === 'two-phase' ? 't' : 's');
+  url.searchParams.set('g', settings.goal);
   url.searchParams.set('v', String(settings.variables));
   url.searchParams.set('c', String(settings.constraints));
   window.history.replaceState(null, '', url);
@@ -92,7 +96,7 @@ function makeProblem(settings: Settings, seed?: number): Problem {
 /** Put a typed-in problem in the URL, so a refresh or a shared link keeps it. */
 function saveCustomInUrl(lp: LinearProgram) {
   const url = new URL(window.location.href);
-  for (const key of ['seed', 'k', 'v', 'c']) url.searchParams.delete(key);
+  for (const key of ['seed', 'k', 'g', 'v', 'c']) url.searchParams.delete(key);
   url.searchParams.set('p', encodeLP(lp));
   window.history.replaceState(null, '', url);
 }
@@ -437,6 +441,17 @@ export function PracticePage() {
           </select>
         </label>
         <label>
+          Goal{' '}
+          <select
+            value={settings.goal}
+            onChange={(e) => newProblem({ ...settings, goal: e.target.value as GoalOption })}
+          >
+            <option value="min">Min</option>
+            <option value="max">Max</option>
+            <option value="mix">Mix</option>
+          </select>
+        </label>
+        <label>
           Variables{' '}
           <select
             value={settings.variables}
@@ -662,7 +677,7 @@ function Solution({ tutor }: { tutor: TutorState }) {
           .join(', ')}
       </p>
       <p>
-        <strong>Minimum value:</strong> x0 = {t.rows[0][rhsIndex(t)].toString()}
+        <strong>{tutor.lp.goal === 'max' ? 'Maximum' : 'Minimum'} value:</strong> x0 = {t.rows[0][rhsIndex(t)].toString()}
       </p>
     </div>
   );

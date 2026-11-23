@@ -83,14 +83,16 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   const xTicks = ticks(xMax);
   const yTicks = ticks(yMax);
 
-  // An arrow from the current corner toward lower x0 (direction -c).
+  // An arrow from the current corner toward better x0: lower for min (direction -c), higher for max (+c).
   let objective: { arrow: [number, number, number, number] | null } | null = null;
   // In Phase I the true objective isn't what's being minimized, so don't draw it yet.
   if (current && !inPhase1) {
-    const [c1, c2] = lp.objective.map(num);
-    // Direction of decrease in screen units, scaled to a fixed length.
-    const dx = -c1 * (PW / xMax);
-    const dy = c2 * (PH / yMax); // screen y points down
+    // The direction that improves x0, in graph units: -c for min, +c for max.
+    const sign = lp.goal === 'max' ? 1 : -1;
+    const [d1, d2] = lp.objective.map((v) => sign * num(v));
+    // The same direction in screen units, scaled to a fixed length.
+    const dx = d1 * (PW / xMax);
+    const dy = -d2 * (PH / yMax); // screen y points down
     const len = Math.hypot(dx, dy);
     const [px, py] = sp(current);
     const arrow: [number, number, number, number] | null =
@@ -400,7 +402,7 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           )}
           {objective?.arrow && (
             <span className="rg-key-item">
-              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> x0 decreases this way
+              <span className="rg-swatch rg-swatch-obj" aria-hidden="true" /> {lp.goal === 'max' ? 'x0 increases this way' : 'x0 decreases this way'}
             </span>
           )}
         </span>

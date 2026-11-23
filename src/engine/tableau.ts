@@ -3,6 +3,8 @@
 //   - column 0 is x0, the last entry of each row is the RHS
 //   - row 0 is the objective row (x0 - cx = 0), constraint rows are 1..m
 //   - entering: largest positive row-0 entry; leaving: minimum ratio; ties by Bland's rule
+//   - max problems are solved directly: row 0 is still x0 - cx = 0, but the entering variable is the
+//     most negative row-0 entry, and the tableau is optimal when no row-0 entry is negative
 
 import { Fraction, frac } from './fraction';
 
@@ -11,16 +13,28 @@ export interface Tableau {
   readonly columns: readonly string[];
   /** rows[0] is the objective row. Each row has columns.length + 1 entries (the last is the RHS). */
   readonly rows: readonly (readonly Fraction[])[];
+  /** 'max' for a maximization tableau (flips the entering rule). Missing means 'min'. */
+  readonly goal?: Goal;
+}
+
+export type Goal = 'min' | 'max';
+
+export const goalOf = (t: Tableau): Goal => t.goal ?? 'min';
+
+/** A row-0 entry whose variable would improve x0 if it entered: positive for min, negative for max. */
+export function isImproving(t: Tableau, value: Fraction): boolean {
+  return goalOf(t) === 'max' ? value.isNegative() : value.isPositive();
 }
 
 /** Build a tableau from plain numbers or strings like '0.5' or '11/2'. Handy for tests and examples. */
-export function makeTableau(columns: string[], rows: (number | string)[][]): Tableau {
+export function makeTableau(columns: string[], rows: (number | string)[][], goal: Goal = 'min'): Tableau {
   for (const row of rows) {
     if (row.length !== columns.length + 1) {
       throw new Error(`Each row needs ${columns.length + 1} entries (one per column plus RHS)`);
     }
   }
-  return { columns, rows: rows.map((r) => r.map(frac)) };
+  const t = { columns, rows: rows.map((r) => r.map(frac)) };
+  return goal === 'max' ? { ...t, goal } : t;
 }
 
 export function rhsIndex(t: Tableau): number {
@@ -64,16 +78,18 @@ export function basicColumns(t: Tableau): (number | null)[] {
 }
 
 /**
- * The entering column: largest positive row-0 entry (x0 column excluded).
- * Ties go to the lowest-index variable (Bland's rule). Returns null if no entry is positive (optimal).
+ * The entering column (x0 column excluded): the largest positive row-0 entry for min,
+ * the most negative row-0 entry for max. Ties go to the lowest-index variable (Bland's rule).
+ * Returns null if no entry improves x0 (optimal).
  */
 export function chooseEntering(t: Tableau): number | null {
+  const sign = goalOf(t) === 'max' ? -1 : 1;
   let best: number | null = null;
   for (let j = 1; j < t.columns.length; j++) {
     const value = t.rows[0][j];
-    if (!value.isPositive()) continue;
-    // Strictly greater, so on a tie the earlier (lower-index) column stays.
-    if (best === null || value.compare(t.rows[0][best]) > 0) best = j;
+    if (!isImproving(t, value)) continue;
+    // Strictly better, so on a tie the earlier (lower-index) column stays.
+    if (best === null || sign * value.compare(t.rows[0][best]) > 0) best = j;
   }
   return best;
 }
@@ -138,7 +154,7 @@ export function pivot(t: Tableau, row: number, col: number): Tableau {
     if (factor.isZero()) continue;
     rows[i] = rows[i].map((v, j) => v.sub(factor.mul(rows[row][j])));
   }
-  return { columns: t.columns, rows };
+  return { ...t, rows };
 }
 
 /** The current basic solution, x_B = (x0, ...), listed in row order like the textbook. */

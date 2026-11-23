@@ -19,11 +19,11 @@ without giving the answer away. A "Show answer" button appears after a wrong att
 
 ## Using it
 
-Open the site and pick a problem type and size. Each problem has a number (shown at the top right
-and in the page address as `?seed=...`), so an instructor can give the whole class the same problem by
-sharing the link.
+Open the site and pick a problem type, min or max, and size. Max problems are solved directly: the entering
+variable is the most negative row-0 entry. Each problem has a number (shown at the top right and in the
+page address as `?seed=...`), so an instructor can give the whole class the same problem by sharing the link.
 
-**Make your own** opens an editor where students type in any minimization problem (up to 5 variables and
+**Make your own** opens an editor where students type in any min or max problem (up to 5 variables and
 6 constraints). The app decides whether it needs the two-phase method, and turns away the rare problem it
 can't walk through (simplex loops, or a `y` stays basic after Phase I). The problem is saved in the page
 address as `?p=...`, so it survives a refresh and can be shared the same way.

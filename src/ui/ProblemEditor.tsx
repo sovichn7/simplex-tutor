@@ -10,6 +10,7 @@ import {
 } from '../engine/custom';
 import { Fraction } from '../engine/fraction';
 import type { LinearProgram, Sense } from '../engine/problem';
+import type { Goal } from '../engine/tableau';
 
 interface Props {
   /** What the boxes start with (e.g. the problem on screen). */
@@ -30,6 +31,7 @@ export function ProblemEditor({ initial, onStart, onCancel }: Props) {
 
   function setSize(vars: number, rows: number) {
     setInput((inp) => ({
+      ...inp,
       objective: resize(inp.objective, vars),
       constraints: range(rows).map((i) => {
         const c = inp.constraints[i] ?? { coefficients: [], sense: '<=' as Sense, rhs: '' };
@@ -80,7 +82,7 @@ export function ProblemEditor({ initial, onStart, onCancel }: Props) {
     <section className="card editor" aria-label="Enter your own problem">
       <h2>Your own problem</h2>
       <p className="hint">
-        Type the coefficients of a minimization problem. Every variable is ≥ 0. Leave a box blank for 0, and type
+        Choose min or max and type the coefficients. Every variable is ≥ 0. Leave a box blank for 0, and type
         fractions as 0.5 or 1/2. The app sets up the tableau steps, and uses the two-phase method if it needs to.
       </p>
       <form onSubmit={start}>
@@ -123,7 +125,14 @@ export function ProblemEditor({ initial, onStart, onCancel }: Props) {
             <tbody>
               <tr className="editor-objective">
                 <th className="row-label" scope="row">
-                  min
+                  <select
+                    value={input.goal ?? 'min'}
+                    aria-label="Minimize or maximize"
+                    onChange={(e) => setInput((inp) => ({ ...inp, goal: e.target.value as Goal }))}
+                  >
+                    <option value="min">min</option>
+                    <option value="max">max</option>
+                  </select>
                 </th>
                 {input.objective.map((v, j) => box(`c${j}`, v, (t) => setObjective(j, t), `Objective coefficient of x${j + 1}`))}
                 <td />

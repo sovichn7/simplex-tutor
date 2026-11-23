@@ -26,11 +26,12 @@ import {
   type RowsCheck,
   type TableauCheck,
 } from './checker';
-import { initialTableau, type EqualityForm, type LinearProgram } from './problem';
+import { initialTableau, lpGoal, type EqualityForm, type LinearProgram } from './problem';
 import {
   basicColumns,
   chooseEntering,
   chooseLeaving,
+  goalOf,
   pivot,
   ratios,
   rhsIndex,
@@ -130,7 +131,7 @@ export function equalityAsTableau(eq: EqualityForm): Tableau {
   return { columns: eq.variables, rows: eq.A.map((row, i) => [...row, eq.b[i]]) };
 }
 
-const firstRowOnly = (t: Tableau): Tableau => ({ columns: t.columns, rows: [t.rows[0]] });
+const firstRowOnly = (t: Tableau): Tableau => ({ ...t, rows: [t.rows[0]] });
 
 export const tableauAsText = (t: Tableau): string[][] => t.rows.map((r) => r.map((v) => v.toString()));
 
@@ -311,7 +312,7 @@ export function submitPhase1End(state: TutorState, choice: 'feasible' | 'infeasi
   if (choice === 'infeasible') {
     return { check, next: { ...state, step: { kind: 'done', outcome: 'infeasible' } } };
   }
-  const p2 = phase2Setup(state.tableau, tp.setup.nonnegative.objective);
+  const p2 = phase2Setup(state.tableau, tp.setup.nonnegative.objective, lpGoal(state.lp));
   return { check, next: { ...state, step: { kind: 'phase2-row0' }, twoPhase: { ...tp, phase2: p2 } } };
 }
 
@@ -445,7 +446,13 @@ export function instructions(state: TutorState): { title: string; text: string }
       };
     case 'done':
       if (s.outcome === 'optimal') {
-        return { title: 'Optimal!', text: 'No row-0 entry is positive, so this basic solution is optimal.' };
+        return {
+          title: 'Optimal!',
+          text:
+            goalOf(t) === 'max'
+              ? 'No row-0 entry is negative, so this basic solution is optimal (x0 is as large as it can be).'
+              : 'No row-0 entry is positive, so this basic solution is optimal.',
+        };
       }
       if (s.outcome === 'infeasible') {
         return {
@@ -455,7 +462,7 @@ export function instructions(state: TutorState): { title: string; text: string }
       }
       return {
         title: 'Unbounded!',
-        text: `No entry in the ${t.columns[s.col!]} column is positive, so ${t.columns[s.col!]} can grow forever and x0 has no minimum.`,
+        text: `No entry in the ${t.columns[s.col!]} column is positive, so ${t.columns[s.col!]} can grow forever and x0 has no ${goalOf(t) === 'max' ? 'maximum' : 'minimum'}.`,
       };
   }
 }

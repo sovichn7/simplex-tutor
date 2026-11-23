@@ -15,12 +15,13 @@
 import { Fraction } from './fraction';
 import {
   addSlacks,
+  lpGoal,
   makeRhsNonnegative,
   rowsNeedingArtificial,
   type EqualityForm,
   type LinearProgram,
 } from './problem';
-import { basicColumns, columnValues, rhsIndex, solve, type SimplexResult, type Tableau } from './tableau';
+import { basicColumns, columnValues, rhsIndex, solve, type Goal, type SimplexResult, type Tableau } from './tableau';
 
 export interface Phase1Setup {
   /** After step 1: slacks added. */
@@ -77,10 +78,11 @@ export interface Phase2Setup {
 }
 
 /**
- * Start Phase II from the final Phase I tableau.
+ * Start Phase II from the final Phase I tableau. (Phase I is always a min problem; Phase II has the
+ * true objective's goal.)
  * `objective` has one coefficient per non-temporary variable (original variables, then slacks with 0).
  */
-export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]): Phase2Setup {
+export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[], goal: Goal = 'min'): Phase2Setup {
   const keep = phase1Final.columns.map((name, j) => j === 0 || !isArtificial(name));
   const columns = phase1Final.columns.filter((_, j) => keep[j]);
   if (objective.length !== columns.length - 1) {
@@ -92,7 +94,8 @@ export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]
     .map((row) => row.filter((_, j) => j === rhs || keep[j]));
 
   const row0 = [Fraction.ONE, ...objective.map((c) => c.neg()), Fraction.ZERO];
-  const beforeRow0Fix: Tableau = { columns, rows: [row0, ...constraintRows] };
+  const withGoal = (t: Tableau): Tableau => (goal === 'max' ? { ...t, goal } : t);
+  const beforeRow0Fix = withGoal({ columns, rows: [row0, ...constraintRows] });
 
   // Read the basis from the Phase I tableau (where basic columns have 0 in row 0), then map the
   // column indices to the new tableau (which has the y columns removed).
@@ -111,7 +114,7 @@ export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]
     fixedRow0 = fixedRow0.map((v, j) => v.add(multiplier.mul(constraintRows[i - 1][j])));
   });
 
-  return { beforeRow0Fix, tableau: { columns, rows: [fixedRow0, ...constraintRows] }, rowMultipliers };
+  return { beforeRow0Fix, tableau: withGoal({ columns, rows: [fixedRow0, ...constraintRows] }), rowMultipliers };
 }
 
 export type TwoPhaseResult =
@@ -142,7 +145,7 @@ export function solveTwoPhase(lp: LinearProgram): TwoPhaseResult {
   if (yStillBasic) {
     return { status: 'artificial-in-basis', phase1Setup: setup, phase1 };
   }
-  const p2 = phase2Setup(final, setup.nonnegative.objective);
+  const p2 = phase2Setup(final, setup.nonnegative.objective, lpGoal(lp));
   const phase2 = solve(p2.tableau);
   return { status: phase2.status, phase1Setup: setup, phase1, phase2Setup: p2, phase2 };
 }

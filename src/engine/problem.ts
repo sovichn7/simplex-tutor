@@ -4,7 +4,7 @@
 // variables in constraint order; +slack for <=, -slack for >=, none for =.
 
 import { Fraction, frac } from './fraction';
-import type { Tableau } from './tableau';
+import type { Goal, Tableau } from './tableau';
 
 export type Sense = '<=' | '>=' | '=';
 
@@ -14,24 +14,28 @@ export interface Constraint {
   readonly rhs: Fraction;
 }
 
-/** min c·x subject to the constraints, with x >= 0. */
+/** min (or max) c·x subject to the constraints, with x >= 0. */
 export interface LinearProgram {
   /** Objective coefficients c, one per original variable. */
   readonly objective: readonly Fraction[];
   readonly constraints: readonly Constraint[];
+  /** 'max' for a maximization problem. Missing means 'min'. */
+  readonly goal?: Goal;
 }
+
+export const lpGoal = (lp: LinearProgram): Goal => lp.goal ?? 'min';
 
 type Num = number | string;
 
 /** Build an LP from plain numbers, e.g. makeLP([25, -40], [[[3, 1], '<=', 200], ...]). */
-export function makeLP(objective: Num[], constraints: [Num[], Sense, Num][]): LinearProgram {
+export function makeLP(objective: Num[], constraints: [Num[], Sense, Num][], goal: Goal = 'min'): LinearProgram {
   const n = objective.length;
   for (const [coeffs] of constraints) {
     if (coeffs.length !== n) {
       throw new Error(`Each constraint needs ${n} coefficients (one per variable)`);
     }
   }
-  return {
+  const lp: LinearProgram = {
     objective: objective.map(frac),
     constraints: constraints.map(([coeffs, sense, rhs]) => ({
       coefficients: coeffs.map(frac),
@@ -39,6 +43,7 @@ export function makeLP(objective: Num[], constraints: [Num[], Sense, Num][]): Li
       rhs: frac(rhs),
     })),
   };
+  return goal === 'max' ? { ...lp, goal } : lp;
 }
 
 export function variableCount(lp: LinearProgram): number {
@@ -137,7 +142,8 @@ export function initialTableau(lp: LinearProgram): Tableau {
   const eq = makeRhsNonnegative(addSlacks(lp)).form;
   const row0 = [Fraction.ONE, ...eq.objective.map((c) => c.neg()), Fraction.ZERO];
   const rows = eq.A.map((a, i) => [Fraction.ZERO, ...a, eq.b[i]]);
-  return { columns: ['x0', ...eq.variables], rows: [row0, ...rows] };
+  const t: Tableau = { columns: ['x0', ...eq.variables], rows: [row0, ...rows] };
+  return lpGoal(lp) === 'max' ? { ...t, goal: 'max' } : t;
 }
 
 /**
@@ -163,7 +169,7 @@ export function formatLinear(coefficients: readonly Fraction[], names: readonly 
 export function formatLP(lp: LinearProgram): string[] {
   const names = lp.objective.map((_, j) => `x${j + 1}`);
   return [
-    `min ${formatLinear(lp.objective, names)}`,
+    `${lpGoal(lp)} ${formatLinear(lp.objective, names)}`,
     ...lp.constraints.map((c) => `${formatLinear(c.coefficients, names)} ${c.sense} ${c.rhs}`),
   ];
 }

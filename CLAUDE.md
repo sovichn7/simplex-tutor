@@ -70,6 +70,13 @@ Pivot 2: `x1` enters, `x3` leaves (row 1, theta = 30). Result (optimal):
 0    0   1  0.4   0   0.3  |   110
 ```
 
+### Max problems (solved directly, not converted to min)
+- Row 0 is still `x0 - cx = 0` (entries `1, -c1, ..., -cn | 0`), and x0 is the value being maximized.
+- **Entering:** the most negative row-0 entry (ties: lowest index). **Optimal** when no row-0 entry is negative.
+- Ratio test, leaving variable, and pivot order are the same as for min.
+- Two-phase: Phase I is always `min y1 + ... + yk`. Phase II uses the max rules.
+- The generator makes a max problem from a min one by flipping c (`max -cx`), which keeps the same pivots.
+
 ### Ties (Bland's rule)
 - **Entering:** if several columns tie for the largest positive row-0 entry, pick the lowest-index variable.
 - **Leaving:** if several rows tie for the minimum ratio, pick the row whose basic variable has the lowest index.
