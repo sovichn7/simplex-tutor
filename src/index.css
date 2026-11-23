@@ -480,6 +480,19 @@ select:focus-visible {
 .rg-obj-head {
   fill: var(--muted);
 }
+.rg-cone {
+  fill: var(--muted);
+  fill-opacity: 0.14;
+  stroke: var(--muted);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
+}
+.rg-cone-current {
+  fill: var(--pivot);
+  fill-opacity: 0.22;
+  stroke: var(--pivot);
+  stroke-opacity: 0.8;
+}
 .rg-vertex {
   fill: var(--card);
   stroke: var(--text);
@@ -563,6 +576,11 @@ select:focus-visible {
 .rg-swatch-outside {
   border: 2px solid var(--temp);
   background: var(--card);
+}
+.rg-swatch-cone {
+  border-radius: 0 10px 0 0;
+  background: var(--muted);
+  opacity: 0.4;
 }
 .rg-swatch-obj {
   width: 14px;

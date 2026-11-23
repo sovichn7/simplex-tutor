@@ -3,12 +3,16 @@ import { frac } from './fraction';
 import { makeLP } from './problem';
 import {
   chooseView,
+  coneContains,
   constraintLines,
   extremePoints,
   feasibleRegion,
+  improvingDirection,
   isFeasible,
+  isOptimalCorner,
   niceCeil,
   objectiveAt,
+  outwardNormals,
   simplexPath,
   type Point,
 } from './geometry';
@@ -145,5 +149,52 @@ describe('simplexPath', () => {
     ]);
     expect(extremePoints(lp)).toEqual([]);
     expect(feasibleRegion(lp, chooseView(lp)).polygon).toEqual([]);
+  });
+});
+
+describe('optimality cones', () => {
+  const show = (ps: Point[]) => ps.map((p) => `(${p.x}, ${p.y})`);
+
+  it('Example 5.2 at (30, 110): the cone is spanned by the normals of constraints 1 and 3', () => {
+    expect(show(outwardNormals(ex52, pt(30, 110)))).toEqual(['(3, 1)', '(-4, 2)']);
+  });
+
+  it('the origin is spanned by -e1 and -e2 (x1 >= 0 and x2 >= 0)', () => {
+    expect(show(outwardNormals(ex52, pt(0, 0)))).toEqual(['(-1, 0)', '(0, -1)']);
+  });
+
+  it('-c = (-25, 40) = 11·(3, 1) + 14.5·(-4, 2), the optimal row-0 entries, so (30, 110) is optimal', () => {
+    expect(show([improvingDirection(ex52)])).toEqual(['(-25, 40)']);
+    const [g, h] = outwardNormals(ex52, pt(30, 110));
+    expect(g.x.mul(frac(11)).add(h.x.mul(frac('14.5'))).toString()).toBe('-25');
+    expect(g.y.mul(frac(11)).add(h.y.mul(frac('14.5'))).toString()).toBe('40');
+    expect(isOptimalCorner(ex52, pt(30, 110))).toBe(true);
+  });
+
+  it('only the optimal corner of Example 5.2 has -c in its cone', () => {
+    const optimal = extremePoints(ex52).filter((p) => isOptimalCorner(ex52, p));
+    expect(show(optimal)).toEqual(['(30, 110)']);
+  });
+
+  it('for max, the improving direction is +c', () => {
+    const lp = makeLP([-25, 40], [[[3, 1], '<=', 200], [[-2, 5], '<=', 500], [[-4, 2], '<=', 100]], 'max');
+    expect(show([improvingDirection(lp)])).toEqual(['(-25, 40)']);
+    expect(isOptimalCorner(lp, pt(30, 110))).toBe(true);
+  });
+
+  it('a >= constraint points the other way, and an equality points both ways', () => {
+    const lp = makeLP([1, 1], [
+      [[1, 1], '>=', 2],
+      [[1, -1], '=', 0],
+    ]);
+    expect(show(outwardNormals(lp, pt(1, 1)))).toEqual(['(-1, -1)', '(1, -1)', '(-1, 1)']);
+  });
+
+  it('coneContains: inside, on an edge, and outside', () => {
+    const gens = [pt(1, 0), pt(0, 1)];
+    expect(coneContains(gens, pt(2, 3))).toBe(true);
+    expect(coneContains(gens, pt(0, 5))).toBe(true);
+    expect(coneContains(gens, pt(-1, 3))).toBe(false);
+    expect(coneContains([pt(1, 0)], pt(-1, 0))).toBe(false);
   });
 });

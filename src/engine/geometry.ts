@@ -196,3 +196,67 @@ export function simplexPath(entries: readonly { tableau: Tableau; phase?: 1 | 2 
   });
   return out;
 }
+
+// ---------- optimality cones ----------
+//
+// At a corner p, the cone is spanned by the outward normals of the constraints that are tight at p
+// (including x1 >= 0 and x2 >= 0). The corner is optimal exactly when the direction that improves x0
+// (-c for min, +c for max) lies in this cone. The multipliers that build that direction from the normals
+// are the row-0 entries of the optimal tableau (in absolute value).
+
+const isTight = (a: Fraction, b: Fraction, c: Fraction, p: Point) => a.mul(p.x).add(b.mul(p.y)).equals(c);
+
+/** Outward normals (pointing away from the region) of every constraint that is tight at p. */
+export function outwardNormals(lp: LinearProgram, p: Point): Point[] {
+  requireTwoVariables(lp);
+  const out: Point[] = [];
+  for (const c of lp.constraints) {
+    const [a, b] = c.coefficients;
+    if (!isTight(a, b, c.rhs, p)) continue;
+    const n = { x: a, y: b };
+    const flipped = { x: a.neg(), y: b.neg() };
+    // a·x <= b points out along +a; a·x >= b along -a; an equality both ways.
+    if (c.sense === '<=') out.push(n);
+    else if (c.sense === '>=') out.push(flipped);
+    else out.push(n, flipped);
+  }
+  if (p.x.isZero()) out.push({ x: Fraction.ONE.neg(), y: ZERO }); // x1 >= 0
+  if (p.y.isZero()) out.push({ x: ZERO, y: Fraction.ONE.neg() }); // x2 >= 0
+  return out.filter((n) => !(n.x.isZero() && n.y.isZero()));
+}
+
+/** Is d a nonnegative combination of the generators? Exact. (In 2D, two generators are always enough.) */
+export function coneContains(generators: readonly Point[], d: Point): boolean {
+  if (d.x.isZero() && d.y.isZero()) return true;
+  for (const g of generators) {
+    // d = t·g with t >= 0
+    const cross = g.x.mul(d.y).sub(g.y.mul(d.x));
+    const dot = g.x.mul(d.x).add(g.y.mul(d.y));
+    if (cross.isZero() && dot.isPositive()) return true;
+  }
+  for (let i = 0; i < generators.length; i++) {
+    for (let j = i + 1; j < generators.length; j++) {
+      const g = generators[i];
+      const h = generators[j];
+      const det = g.x.mul(h.y).sub(g.y.mul(h.x));
+      if (det.isZero()) continue;
+      // d = s·g + t·h (Cramer's rule)
+      const s = d.x.mul(h.y).sub(d.y.mul(h.x)).div(det);
+      const t = g.x.mul(d.y).sub(g.y.mul(d.x)).div(det);
+      if (!s.isNegative() && !t.isNegative()) return true;
+    }
+  }
+  return false;
+}
+
+/** The direction that improves x0: -c for a min problem, +c for a max problem. */
+export function improvingDirection(lp: LinearProgram): Point {
+  requireTwoVariables(lp);
+  const [c1, c2] = lp.objective;
+  return lp.goal === 'max' ? { x: c1, y: c2 } : { x: c1.neg(), y: c2.neg() };
+}
+
+/** Is the corner p optimal? True when the improving direction lies in p's cone. */
+export function isOptimalCorner(lp: LinearProgram, p: Point): boolean {
+  return coneContains(outwardNormals(lp, p), improvingDirection(lp));
+}

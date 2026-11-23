@@ -9,8 +9,10 @@ import {
   chooseView,
   constraintLines,
   feasibleRegion,
+  improvingDirection,
   isFeasible,
   objectiveAt,
+  outwardNormals,
   type PathPoint,
   type Point,
 } from '../engine/geometry';
@@ -63,6 +65,38 @@ function clipLine(a: number, b: number, c: number, xMax: number, yMax: number): 
   return pts.length >= 2 ? [pts[0], pts[1]] : null;
 }
 
+/**
+ * An SVG path for the cone spanned by unit directions `dirs` (screen units), drawn as a wedge of radius r
+ * at `apex`. The cone is everything except the largest gap between the directions; if no gap is wider
+ * than a half-turn, it's the whole plane.
+ */
+function conePath(apex: readonly [number, number], dirs: [number, number][], r: number): string | null {
+  const angles = dirs.filter(([x, y]) => x !== 0 || y !== 0).map(([x, y]) => Math.atan2(y, x));
+  if (angles.length === 0) return null;
+  angles.sort((a, b) => a - b);
+  const [ax, ay] = apex;
+  const at = (t: number) => `${(ax + r * Math.cos(t)).toFixed(2)} ${(ay + r * Math.sin(t)).toFixed(2)}`;
+  // Find the largest gap between neighboring directions (going around the circle).
+  let gapEnd = 0;
+  let gap = -1;
+  for (let i = 0; i < angles.length; i++) {
+    const next = i + 1 < angles.length ? angles[i + 1] : angles[0] + 2 * Math.PI;
+    if (next - angles[i] > gap) {
+      gap = next - angles[i];
+      gapEnd = (i + 1) % angles.length;
+    }
+  }
+  const span = 2 * Math.PI - gap;
+  if (gap < Math.PI - 1e-9) {
+    // The directions surround the corner: the cone is the whole plane.
+    return `M ${ax - r} ${ay} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+  }
+  const start = angles[gapEnd];
+  if (span < 1e-9) return `M ${ax} ${ay} L ${at(start)}`; // a single ray
+  const large = span > Math.PI ? 1 : 0;
+  return `M ${ax} ${ay} L ${at(start)} A ${r} ${r} 0 ${large} 1 ${at(start + span)} Z`;
+}
+
 export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   const view = chooseView(lp, path);
   const xMax = num(view.xMax);
@@ -70,6 +104,13 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   const sx = (x: number) => M.left + (x / xMax) * PW;
   const sy = (y: number) => M.top + PH - (y / yMax) * PH;
   const sp = (p: Point) => [sx(num(p.x)), sy(num(p.y))] as const;
+  // A normal or objective direction on screen. Directions like these transform so they stay at right
+  // angles to their lines even when the two axes have different scales.
+  const screenDir = (d: Point): [number, number] => {
+    const v: [number, number] = [num(d.x) * (xMax / PW), -num(d.y) * (yMax / PH)];
+    const len = Math.hypot(v[0], v[1]);
+    return len === 0 ? [0, 0] : [v[0] / len, v[1] / len];
+  };
 
   const region = feasibleRegion(lp, view);
   const lines = constraintLines(lp);
@@ -87,16 +128,12 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   let objective: { arrow: [number, number, number, number] | null } | null = null;
   // In Phase I the true objective isn't what's being minimized, so don't draw it yet.
   if (current && !inPhase1) {
-    // The direction that improves x0, in graph units: -c for min, +c for max.
-    const sign = lp.goal === 'max' ? 1 : -1;
-    const [d1, d2] = lp.objective.map((v) => sign * num(v));
-    // The same direction in screen units, scaled to a fixed length.
-    const dx = d1 * (PW / xMax);
-    const dy = -d2 * (PH / yMax); // screen y points down
-    const len = Math.hypot(dx, dy);
+    // The direction that improves x0 (-c for min, +c for max), drawn like the cone normals so the
+    // student can see whether it points into the current corner's cone.
+    const [dx, dy] = screenDir(improvingDirection(lp));
     const [px, py] = sp(current);
     const arrow: [number, number, number, number] | null =
-      len === 0 ? null : [px, py, px + (dx / len) * 46, py + (dy / len) * 46];
+      dx === 0 && dy === 0 ? null : [px, py, px + dx * 46, py + dy * 46];
     objective = { arrow };
   }
 
@@ -160,6 +197,12 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
   if (placing.length) placing.unshift(placing.pop()!);
   for (const k of placing) pointLabels[k] = { text: labelText(k), ...placeLabel(k, labelText(k)) };
   taken.push(...circles);
+  // Line labels also stay off the corners and their cones.
+  const CONE_R = 24;
+  for (const v of region.vertices) {
+    const [x, y] = sp(v);
+    taken.push([x - CONE_R, y - CONE_R, x + CONE_R, y + CONE_R]);
+  }
   /** Where to put a constraint line's label: the middle of its visible part, or slid along it if that's taken. */
   const lineLabelAt = (seg: [number, number][], text: string): [number, number] => {
     const w = text.length * 7.2;
@@ -282,6 +325,17 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           x2
         </text>
 
+        {/* optimality cones: a corner is optimal when the arrow points into its cone. Not clipped to the
+            plot, since a corner on an axis has a cone that points out past the axis. */}
+        <g>
+          {region.vertices.map((p, k) => {
+            const d = conePath(sp(p), outwardNormals(lp, p).map(screenDir), CONE_R);
+            if (!d) return null;
+            const isCurrent = current !== undefined && current.x.equals(p.x) && current.y.equals(p.y);
+            return <path key={`cone${k}`} className={isCurrent ? 'rg-cone rg-cone-current' : 'rg-cone'} d={d} />;
+          })}
+        </g>
+
         {/* corners of the region */}
         {region.vertices.map((p, k) => {
           const [x, y] = sp(p);
@@ -379,6 +433,11 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
             Phase I x0 = 0, every y is 0 and the point is feasible.
           </span>
         )}
+        {region.vertices.length > 0 && (
+          <span>
+            The wedge at each corner is its cone. A corner is optimal when the arrow points into its cone.
+          </span>
+        )}
         {region.cutOff && <span> The region continues past the edge of the graph.</span>}
         {offGraph.length > 0 && (
           <span>
@@ -390,6 +449,11 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
           <span className="rg-key-item">
             <span className="rg-swatch rg-swatch-current" aria-hidden="true" /> current corner
           </span>
+          {region.vertices.length > 0 && (
+            <span className="rg-key-item">
+              <span className="rg-swatch rg-swatch-cone" aria-hidden="true" /> cone
+            </span>
+          )}
           {twoPhase && (
             <span className="rg-key-item">
               <span className="rg-swatch rg-swatch-p1" aria-hidden="true" /> Phase I path
