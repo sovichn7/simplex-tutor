@@ -975,6 +975,17 @@ summary:focus-visible {
   padding-bottom: 8px;
 }
 
+/* ---------- confetti (when a problem is finished) ---------- */
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 50;
+}
+
 /* ---------- small screens ---------- */
 
 @media (max-width: 600px) {

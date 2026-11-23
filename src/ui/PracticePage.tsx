@@ -26,6 +26,7 @@ import { simplexPath } from '../engine/geometry';
 import { checkCustomProblem, decodeLP, encodeLP, toCustomInput } from '../engine/custom';
 import { ProblemEditor } from './ProblemEditor';
 import { ProblemView } from './ProblemView';
+import { Confetti } from './Confetti';
 import { MathText, Var } from './MathText';
 import { isSkipValue } from './ratio';
 import { RegionGraph } from './RegionGraph';
@@ -142,10 +143,13 @@ export function PracticePage() {
   const [lastSuccess, setLastSuccess] = useState<string | null>(null);
   const [canReveal, setCanReveal] = useState(false);
   const [editing, setEditing] = useState(false);
+  /** Goes up by one each time the student finishes a problem, to set off a new confetti burst. */
+  const [celebrations, setCelebrations] = useState(0);
 
   /** Move to a new tutor state and clear the per-step inputs. */
   function goTo(next: TutorState, successMessage: string | null) {
     const inputs = freshInputs(next);
+    if (next.step.kind === 'done' && tutor.step.kind !== 'done') setCelebrations((c) => c + 1);
     setTutor(next);
     setGrid(inputs.grid);
     setRatioInputs(inputs.ratios);
@@ -426,6 +430,7 @@ export function PracticePage() {
   return (
     <OriginalVariablesContext.Provider value={problem.lp.objective.length}>
     <main className="page">
+      {celebrations > 0 && <Confetti key={celebrations} />}
       <header className="page-header">
         <svg className="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
           <polygon className="brand-region" points="5,35 5,19 15,7 31,5 37,21 29,35" />
