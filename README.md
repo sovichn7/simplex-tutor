@@ -23,6 +23,11 @@ Open the site and pick a problem type and size. Each problem has a number (shown
 and in the page address as `?seed=...`), so an instructor can give the whole class the same problem by
 sharing the link.
 
+**Make your own** opens an editor where students type in any minimization problem (up to 5 variables and
+6 constraints). The app decides whether it needs the two-phase method, and turns away the rare problem it
+can't walk through (simplex loops, or a `y` stays basic after Phase I). The problem is saved in the page
+address as `?p=...`, so it survives a refresh and can be shared the same way.
+
 Nothing is stored and nothing is sent anywhere: the app runs entirely in the browser.
 
 Just want to use it? See [HANDOFF.md](HANDOFF.md).

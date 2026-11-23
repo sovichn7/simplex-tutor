@@ -132,6 +132,11 @@ button.secondary {
   background: transparent;
   color: var(--accent);
 }
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
@@ -147,6 +152,26 @@ select:focus-visible {
 }
 .lp > div:not(.lp-objective) {
   padding-left: 2ch;
+}
+
+/* ---------- your own problem ---------- */
+
+.editor-size {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 12px;
+}
+.editor-grid .editor-objective td,
+.editor-grid .editor-objective th {
+  border-bottom: 2px solid var(--text);
+}
+.editor-grid .editor-objective .row-label {
+  color: var(--text);
+  font-weight: 600;
+}
+.editor-grid select {
+  font-family: var(--mono);
 }
 
 /* ---------- step ---------- */

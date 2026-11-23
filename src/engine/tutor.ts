@@ -367,6 +367,9 @@ export function instructions(state: TutorState): { title: string; text: string }
         title: 'Build the initial tableau',
         text:
           'Add a slack variable to each constraint, then fill in the tableau. ' +
+          (state.lp.constraints.some((c) => c.rhs.isNegative())
+            ? 'If a right-hand side is negative, multiply that row by -1 (this flips its slack too). '
+            : '') +
           'Row 0 comes from x0 - cx = 0. Rows 1 and below are the constraints.',
       };
     case 'slacks':

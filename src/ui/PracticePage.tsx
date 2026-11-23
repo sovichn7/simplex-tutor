@@ -23,6 +23,8 @@ import {
   type TutorState,
 } from '../engine/tutor';
 import { simplexPath } from '../engine/geometry';
+import { checkCustomProblem, decodeLP, encodeLP, toCustomInput } from '../engine/custom';
+import { ProblemEditor } from './ProblemEditor';
 import { isSkipValue } from './ratio';
 import { RegionGraph } from './RegionGraph';
 import { TableauGrid, type Status } from './TableauGrid';
@@ -35,22 +37,29 @@ interface Settings {
 }
 
 interface Problem {
-  seed: number;
+  /** Null for a problem the student typed in. */
+  seed: number | null;
   lp: LinearProgram;
+  kind: ProblemKind;
 }
 
 type Feedback = { tone: 'error' | 'success' | 'info'; messages: string[] } | null;
 
 // ---------- problem creation and the URL (so a problem can be shared: ?seed=123&k=t&v=2&c=3) ----------
+// A problem the student typed in goes in the URL itself: ?p=25,-40;3,1<=200;...
 
-function readUrl(): { settings: Settings; seed?: number } {
+function readUrl(): { settings: Settings; seed?: number; custom?: Problem } {
   const params = new URLSearchParams(window.location.search);
   const num = (key: string, allowed: number[], fallback: number) => {
     const v = Number(params.get(key));
     return allowed.includes(v) ? v : fallback;
   };
   const seed = Number(params.get('seed'));
+  const lp = decodeLP(params.get('p') ?? '');
+  const check = lp && checkCustomProblem(lp);
+  const custom = lp && check?.ok ? { seed: null, lp, kind: check.kind } : undefined;
   return {
+    custom,
     settings: {
       kind: params.get('k') === 't' ? 'two-phase' : 'standard',
       variables: num('v', [2, 3], 2),
@@ -71,16 +80,25 @@ function makeProblem(settings: Settings, seed?: number): Problem {
     seed,
   );
   const url = new URL(window.location.href);
+  url.searchParams.delete('p');
   url.searchParams.set('seed', String(p.seed));
   url.searchParams.set('k', settings.kind === 'two-phase' ? 't' : 's');
   url.searchParams.set('v', String(settings.variables));
   url.searchParams.set('c', String(settings.constraints));
   window.history.replaceState(null, '', url);
-  return { seed: p.seed, lp: p.lp };
+  return { seed: p.seed, lp: p.lp, kind: p.kind };
 }
 
-const startFor = (settings: Settings, lp: LinearProgram) =>
-  settings.kind === 'two-phase' ? startTwoPhaseTutor(lp) : startTutor(lp);
+/** Put a typed-in problem in the URL, so a refresh or a shared link keeps it. */
+function saveCustomInUrl(lp: LinearProgram) {
+  const url = new URL(window.location.href);
+  for (const key of ['seed', 'k', 'v', 'c']) url.searchParams.delete(key);
+  url.searchParams.set('p', encodeLP(lp));
+  window.history.replaceState(null, '', url);
+}
+
+const startFor = (problem: Problem) =>
+  problem.kind === 'two-phase' ? startTwoPhaseTutor(problem.lp) : startTutor(problem.lp);
 
 // ---------- helpers ----------
 
@@ -102,9 +120,9 @@ const constraintRows = (t: Tableau): Tableau => ({ columns: t.columns, rows: t.r
 
 export function PracticePage() {
   const [initial] = useState(() => {
-    const { settings, seed } = readUrl();
-    const problem = makeProblem(settings, seed);
-    return { settings, problem, tutor: startFor(settings, problem.lp) };
+    const { settings, seed, custom } = readUrl();
+    const problem = custom ?? makeProblem(settings, seed);
+    return { settings, problem, tutor: startFor(problem) };
   });
   const [settings, setSettings] = useState<Settings>(initial.settings);
   const [problem, setProblem] = useState<Problem>(initial.problem);
@@ -117,6 +135,7 @@ export function PracticePage() {
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [lastSuccess, setLastSuccess] = useState<string | null>(null);
   const [canReveal, setCanReveal] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   /** Move to a new tutor state and clear the per-step inputs. */
   function goTo(next: TutorState, successMessage: string | null) {
@@ -136,7 +155,16 @@ export function PracticePage() {
     const p = makeProblem(nextSettings);
     setSettings(nextSettings);
     setProblem(p);
-    goTo(startFor(nextSettings, p.lp), null);
+    setEditing(false);
+    goTo(startFor(p), null);
+  }
+
+  function startCustom(lp: LinearProgram, kind: ProblemKind) {
+    const p: Problem = { seed: null, lp, kind };
+    saveCustomInUrl(lp);
+    setProblem(p);
+    setEditing(false);
+    goTo(startFor(p), null);
   }
 
   function wrong(messages: string[]) {
@@ -383,7 +411,7 @@ export function PracticePage() {
 
   // --- the page ---
 
-  const kindLabel = settings.kind === 'two-phase' ? 'Two-phase' : 'Regular';
+  const kindLabel = problem.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
   // The graph: for problems with 2 variables. The path is the point of each finished tableau.
   const showGraph = problem.lp.objective.length === 2;
@@ -432,10 +460,18 @@ export function PracticePage() {
         <button type="button" onClick={() => newProblem()}>
           New problem
         </button>
+        <button type="button" className="secondary" onClick={() => setEditing(true)} disabled={editing}>
+          Make your own
+        </button>
         <span className="problem-id">
-          {kindLabel} #{problem.seed}
+          {problem.seed === null ? `${kindLabel} · your own problem` : `${kindLabel} #${problem.seed}`}
         </span>
       </section>
+
+      {editing ? (
+        <ProblemEditor initial={toCustomInput(problem.lp)} onStart={startCustom} onCancel={() => setEditing(false)} />
+      ) : (
+      <>
 
       <div className={showGraph ? 'top-row' : undefined}>
         <section className="card problem" aria-label="The problem">
@@ -599,6 +635,8 @@ export function PracticePage() {
             </details>
           ))}
         </section>
+      )}
+      </>
       )}
     </main>
     </OriginalVariablesContext.Provider>

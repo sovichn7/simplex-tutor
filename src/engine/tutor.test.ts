@@ -259,3 +259,15 @@ describe('two-phase "show answer" answers are always accepted', () => {
     expect(autoSolve(startTwoPhaseTutor(ex53)).step).toEqual({ kind: 'done', outcome: 'infeasible' });
   });
 });
+
+describe('setup instructions', () => {
+  it('mention multiplying by -1 only when a right-hand side is negative', () => {
+    expect(instructions(startTutor(ex52)).text).not.toMatch(/-1/);
+    // x1 + x2 >= -3 is fine without two phases: after multiplying by -1 its slack is +1.
+    const lp = makeLP([-1, -1], [
+      [[1, 1], '>=', -3],
+      [[1, 0], '<=', 2],
+    ]);
+    expect(instructions(startTutor(lp)).text).toMatch(/multiply that row by -1/);
+  });
+});
