@@ -17,7 +17,7 @@ Pick one:
 
 ## Using it
 
-- Choose **Regular** or **Two-phase**, **Min**, **Max** or **Mix**, and how many variables and constraints,
+- Choose **Regular** or **Two-phase**, **Min** or **Max**, and how many variables and constraints,
   then **New problem**.
 - **Make your own** lets you or a student type in any min or max problem, such as one from the textbook or homework,
   and work it step by step. It starts from the problem on screen, so you can change a few numbers.

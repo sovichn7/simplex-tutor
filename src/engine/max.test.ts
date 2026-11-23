@@ -150,11 +150,6 @@ describe('generated max problems', () => {
     }
   });
 
-  it('mix gives both min and max problems', () => {
-    const goals = new Set(Array.from({ length: 20 }, (_, i) => generateProblem({ goal: 'mix' }, i + 1).lp.goal ?? 'min'));
-    expect(goals).toEqual(new Set(['min', 'max']));
-  });
-
   it('min problems are the same as before (problem numbers still match)', () => {
     expect(generateProblem({ goal: 'min' }, 7).lp).toEqual(generateProblem({}, 7).lp);
   });

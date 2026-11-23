@@ -2,9 +2,9 @@
 // Handles both regular problems and two-phase problems.
 
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { generateProblem, type GoalOption, type ProblemKind } from '../engine/generator';
+import { generateProblem, type ProblemKind } from '../engine/generator';
 import { formatLP, type LinearProgram } from '../engine/problem';
-import { basicSolution, columnValues, ratios, rhsIndex, type Tableau } from '../engine/tableau';
+import { basicSolution, columnValues, ratios, rhsIndex, type Goal, type Tableau } from '../engine/tableau';
 import {
   answerFor,
   equalityAsTableau,
@@ -32,7 +32,7 @@ import { OriginalVariablesContext } from './variableKinds';
 
 interface Settings {
   kind: ProblemKind;
-  goal: GoalOption;
+  goal: Goal;
   variables: number;
   constraints: number;
 }
@@ -63,7 +63,7 @@ function readUrl(): { settings: Settings; seed?: number; custom?: Problem } {
     custom,
     settings: {
       kind: params.get('k') === 't' ? 'two-phase' : 'standard',
-      goal: (['min', 'max', 'mix'] as const).find((g) => g === params.get('g')) ?? 'min',
+      goal: params.get('g') === 'max' ? 'max' : 'min',
       variables: num('v', [2, 3], 2),
       constraints: num('c', [2, 3, 4], 3),
     },
@@ -444,11 +444,10 @@ export function PracticePage() {
           Goal{' '}
           <select
             value={settings.goal}
-            onChange={(e) => newProblem({ ...settings, goal: e.target.value as GoalOption })}
+            onChange={(e) => newProblem({ ...settings, goal: e.target.value as Goal })}
           >
             <option value="min">Min</option>
             <option value="max">Max</option>
-            <option value="mix">Mix</option>
           </select>
         </label>
         <label>
