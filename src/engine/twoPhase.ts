@@ -54,14 +54,23 @@ export function phase1Setup(lp: LinearProgram): Phase1Setup {
     if (j >= 0) y[j] = Fraction.ONE;
     return [Fraction.ZERO, ...a, ...y, nonnegative.b[i]];
   });
-  const beforeRow0Fix: Tableau = { columns, rows: [row0, ...constraintRows] };
+  // The starting basis: each row's y if it has one, otherwise its slack (coefficient +1).
+  const n = nonnegative.variables.length;
+  const basis = [
+    0,
+    ...nonnegative.slackOf.map((s, i) => {
+      const j = artificialRows.indexOf(i);
+      return j >= 0 ? 1 + n + j : s === null ? null : s + 1;
+    }),
+  ];
+  const beforeRow0Fix: Tableau = { columns, rows: [row0, ...constraintRows], basis };
 
   // Step 5: add each row containing a y to row 0.
   let fixedRow0 = row0;
   for (const i of artificialRows) {
     fixedRow0 = fixedRow0.map((v, j) => v.add(constraintRows[i][j]));
   }
-  const tableau: Tableau = { columns, rows: [fixedRow0, ...constraintRows] };
+  const tableau: Tableau = { columns, rows: [fixedRow0, ...constraintRows], basis };
 
   return { withSlacks, nonnegative, flippedRows, artificialRows, beforeRow0Fix, tableau };
 }
@@ -94,8 +103,6 @@ export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]
     .map((row) => row.filter((_, j) => j === rhs || keep[j]));
 
   const row0 = [Fraction.ONE, ...objective.map((c) => c.neg()), Fraction.ZERO];
-  const withGoal = (t: Tableau): Tableau => (goal === 'max' ? { ...t, goal } : t);
-  const beforeRow0Fix = withGoal({ columns, rows: [row0, ...constraintRows] });
 
   // Read the basis from the Phase I tableau (where basic columns have 0 in row 0), then map the
   // column indices to the new tableau (which has the y columns removed).
@@ -104,6 +111,8 @@ export function phase2Setup(phase1Final: Tableau, objective: readonly Fraction[]
     if (keep[j]) newIndex.set(j, newIndex.size);
   });
   const basics = basicColumns(phase1Final).map((col) => (col === null ? null : (newIndex.get(col) ?? null)));
+  const withGoal = (t: Tableau): Tableau => ({ ...t, basis: basics, ...(goal === 'max' ? { goal } : {}) });
+  const beforeRow0Fix = withGoal({ columns, rows: [row0, ...constraintRows] });
   const rowMultipliers = basics.map(() => Fraction.ZERO);
   let fixedRow0 = row0;
   basics.forEach((col, i) => {

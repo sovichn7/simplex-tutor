@@ -19,6 +19,7 @@ import {
 import type { LinearProgram } from '../engine/problem';
 import { MathText, Var } from './MathText';
 import { svgMath } from './svgMath';
+import { ticks } from './ticks';
 
 interface Props {
   lp: LinearProgram;
@@ -38,16 +39,6 @@ const PH = H - M.top - M.bottom;
 const num = (f: Fraction) => Number(f.num) / Number(f.den);
 /** Numbers as shown on the graph, with a true minus sign (−3). */
 const fmt = (f: Fraction) => f.toString().replace(/^-/, '−');
-
-/** About 5 evenly spaced "nice" ticks from 0 to max. */
-function ticks(max: number): number[] {
-  const raw = max / 5;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? 10 * pow;
-  const out: number[] = [];
-  for (let v = 0; v <= max + step * 1e-9; v += step) out.push(Number(v.toFixed(6)));
-  return out;
-}
 
 /** The part of the line a·x + b·y = c inside [0, xMax] × [0, yMax], or null if it misses. */
 function clipLine(a: number, b: number, c: number, xMax: number, yMax: number): [number, number][] | null {

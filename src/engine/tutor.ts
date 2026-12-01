@@ -131,7 +131,7 @@ export function equalityAsTableau(eq: EqualityForm): Tableau {
   return { columns: eq.variables, rows: eq.A.map((row, i) => [...row, eq.b[i]]) };
 }
 
-const firstRowOnly = (t: Tableau): Tableau => ({ ...t, rows: [t.rows[0]] });
+const firstRowOnly = (t: Tableau): Tableau => ({ columns: t.columns, rows: [t.rows[0]], goal: t.goal });
 
 export const tableauAsText = (t: Tableau): string[][] => t.rows.map((r) => r.map((v) => v.toString()));
 

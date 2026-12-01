@@ -124,8 +124,23 @@ export function chooseView(lp: LinearProgram, extra: Point[] = []): View {
   // Keep the picture from being a thin sliver when one side is 0.
   if (x === 0) x = Math.max(y / 2, 1);
   if (y === 0) y = Math.max(x / 2, 1);
-  const exact = (v: number) => Fraction.of(Math.round(niceCeil(v * 1.15) * 1000), 1000);
-  return { xMax: exact(x), yMax: exact(y) };
+  return { xMax: niceCeilExact(x * 1.15), yMax: niceCeilExact(y * 1.15) };
+}
+
+/**
+ * niceCeil as an exact fraction (1, 2, 2.5, 5 times a power of ten). Built exactly rather than by
+ * rounding, so even tiny values (like 0.00001) give a positive axis size, never 0.
+ */
+export function niceCeilExact(v: number): Fraction {
+  if (!(v > 0) || !Number.isFinite(v)) return Fraction.ONE;
+  const k = Math.floor(Math.log10(v));
+  const power = (e: number) =>
+    e >= 0 ? Fraction.of(10n ** BigInt(e)) : Fraction.of(1n, 10n ** BigInt(-e));
+  for (const [num, den] of [[1, 1], [2, 1], [5, 2], [5, 1], [10, 1]]) {
+    const f = Fraction.of(num, den).mul(power(k));
+    if (Number(f.num) / Number(f.den) >= v * (1 - 1e-12)) return f;
+  }
+  return power(k + 1).mul(Fraction.of(10));
 }
 
 /** The feasible region, cut to the view window. */

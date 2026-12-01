@@ -15,6 +15,13 @@ export interface Tableau {
   readonly rows: readonly (readonly Fraction[])[];
   /** 'max' for a maximization tableau (flips the entering rule). Missing means 'min'. */
   readonly goal?: Goal;
+  /**
+   * The basic variable's column in each row (index 0 is row 0, always x0). Kept up to date by pivot().
+   * Needed because the tableau alone can be ambiguous: an original variable with cost 0 that appears in
+   * only one constraint has the same column as that row's slack. When missing, basicColumns() works it
+   * out from the tableau.
+   */
+  readonly basis?: readonly (number | null)[];
 }
 
 export type Goal = 'min' | 'max';
@@ -47,12 +54,14 @@ export function constraintCount(t: Tableau): number {
 }
 
 /**
- * Which column is basic in each constraint row: the column that has a 1 in that row
+ * Which column is basic in each row. Uses the tableau's recorded basis when it has one. Otherwise:
+ * the column that has a 1 in that row
  * and 0 in every other constraint row. Returns one column index per row (index 0 is row 0, always x0).
  * If several columns qualify, one with a 0 in row 0 wins (a basic variable has reduced cost 0),
  * then the lowest index. A row with no such column gets null.
  */
 export function basicColumns(t: Tableau): (number | null)[] {
+  if (t.basis) return [...t.basis];
   const result: (number | null)[] = [0];
   for (let i = 1; i < t.rows.length; i++) {
     let found: number | null = null;
@@ -154,7 +163,10 @@ export function pivot(t: Tableau, row: number, col: number): Tableau {
     if (factor.isZero()) continue;
     rows[i] = rows[i].map((v, j) => v.sub(factor.mul(rows[row][j])));
   }
-  return { ...t, rows };
+  if (!t.basis) return { ...t, rows };
+  const basis = [...t.basis];
+  basis[row] = col; // the entering variable replaces the leaving one in the pivot row
+  return { ...t, rows, basis };
 }
 
 /** The current basic solution, x_B = (x0, ...), listed in row order like the textbook. */

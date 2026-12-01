@@ -142,7 +142,9 @@ export function initialTableau(lp: LinearProgram): Tableau {
   const eq = makeRhsNonnegative(addSlacks(lp)).form;
   const row0 = [Fraction.ONE, ...eq.objective.map((c) => c.neg()), Fraction.ZERO];
   const rows = eq.A.map((a, i) => [Fraction.ZERO, ...a, eq.b[i]]);
-  const t: Tableau = { columns: ['x0', ...eq.variables], rows: [row0, ...rows] };
+  // The starting basis is the slacks: every row's slack has coefficient +1 here.
+  const basis = [0, ...eq.slackOf.map((s) => (s === null ? null : s + 1))];
+  const t: Tableau = { columns: ['x0', ...eq.variables], rows: [row0, ...rows], basis };
   return lpGoal(lp) === 'max' ? { ...t, goal: 'max' } : t;
 }
 
