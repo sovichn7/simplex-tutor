@@ -554,7 +554,13 @@ export function PracticePage() {
         {showGraph && (
           <section className="card graph" aria-label="Graph of the feasible region">
             <h2>Graph</h2>
-            <RegionGraph lp={problem.lp} path={graphPath} twoPhase={!!tp} />
+            <RegionGraph
+              lp={problem.lp}
+              path={graphPath}
+              twoPhase={!!tp}
+              phase={tp?.phase}
+              x0={t.rows[0][rhsIndex(t)]}
+            />
           </section>
         )}
       </div>

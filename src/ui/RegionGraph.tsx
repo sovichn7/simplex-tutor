@@ -27,6 +27,13 @@ interface Props {
   path: PathPoint[];
   /** True for two-phase problems: explains the Phase I part of the path. */
   twoPhase?: boolean;
+  /**
+   * Two-phase problems: the phase the student is in. Phase II can start at the last Phase I point and
+   * end there with no pivots, so the path alone can't tell that Phase II has started.
+   */
+  phase?: 1 | 2;
+  /** The current tableau's x0 (row 0's RHS), shown for Phase II before its first pivot. */
+  x0?: Fraction;
 }
 
 // Drawing area (SVG units). The SVG scales to its container.
@@ -91,7 +98,7 @@ function conePath(apex: readonly [number, number], dirs: [number, number][], r: 
   return `M ${ax} ${ay} L ${at(start)} A ${r} ${r} 0 ${large} 1 ${at(start + span)} Z`;
 }
 
-export function RegionGraph({ lp, path, twoPhase = false }: Props) {
+export function RegionGraph({ lp, path, twoPhase = false, phase, x0 }: Props) {
   const view = chooseView(lp, path);
   const xMax = num(view.xMax);
   const yMax = num(view.yMax);
@@ -113,7 +120,7 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
     .filter((l) => !clipLine(num(l.a), num(l.b), num(l.c), xMax, yMax))
     .map((l) => (l.zeroVariable ? `${l.zeroVariable} = 0` : `row ${l.constraint}`));
   const current = path.at(-1);
-  const inPhase1 = current?.phase === 1;
+  const inPhase1 = twoPhase ? (phase ?? current?.phase ?? 1) === 1 : false;
   const infeasible = region.vertices.length === 0 && region.polygon.length === 0;
   const xTicks = ticks(xMax);
   const yTicks = ticks(yMax);
@@ -447,10 +454,10 @@ export function RegionGraph({ lp, path, twoPhase = false }: Props) {
                 </>
               )}
             </span>
-            {phase2.length > 0 && current && (
+            {!inPhase1 && current && (phase2.length > 0 || x0) && (
               <span>
                 Phase II: {[phase1[phase1.length - 1], ...phase2].map(pt).join(' → ')} · <Var name="x0" /> ={' '}
-                {fmt(current.x0)}
+                {fmt(phase2.length > 0 || !x0 ? current.x0 : x0)}
               </span>
             )}
           </>
