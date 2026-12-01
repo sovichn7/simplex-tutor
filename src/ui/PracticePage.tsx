@@ -546,14 +546,14 @@ export function PracticePage() {
       ) : (
       <>
 
-      <div className={showGraph ? 'top-row' : undefined}>
+      <div className="top-row">
         <section className="card problem" aria-label="The problem">
           <h2>Problem</h2>
           <ProblemView lp={problem.lp} />
         </section>
-        {showGraph && (
-          <section className="card graph" aria-label="Graph of the feasible region">
-            <h2>Graph</h2>
+        <section className="card graph" aria-label="Graph of the feasible region">
+          <h2>Graph</h2>
+          {showGraph ? (
             <RegionGraph
               lp={problem.lp}
               path={graphPath}
@@ -561,8 +561,19 @@ export function PracticePage() {
               phase={tp?.phase}
               x0={t.rows[0][rhsIndex(t)]}
             />
-          </section>
-        )}
+          ) : (
+            <div className="graph-note">
+              <p>
+                Only problems with 2 variables are plotted. This one has {problem.lp.objective.length}, so its
+                feasible region can't be drawn on a flat graph.
+              </p>
+              <p>
+                To see the graph, choose <strong>Variables: 2</strong> and press <strong>New problem</strong>, or
+                make your own 2-variable problem.
+              </p>
+            </div>
+          )}
+        </section>
       </div>
 
       <section className="card work" aria-live="polite">
