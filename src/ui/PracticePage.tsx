@@ -104,6 +104,43 @@ function saveCustomInUrl(lp: LinearProgram) {
   window.history.replaceState(null, '', url);
 }
 
+// Problem sizes the generator can make.
+const VARIABLE_CHOICES = [2, 3];
+const CONSTRAINT_CHOICES = [2, 3, 4];
+const closest = (v: number, choices: number[]) => Math.min(Math.max(v, choices[0]), choices[choices.length - 1]);
+
+/**
+ * The settings bar should describe the problem on screen, so a typed-in problem's type, goal, and size
+ * are copied into it. Its size may be one the generator can't make (like 1 constraint); "New problem"
+ * then uses the closest size it can.
+ */
+function settingsLike(problem: Problem): Settings {
+  return {
+    kind: problem.kind,
+    goal: problem.lp.goal === 'max' ? 'max' : 'min',
+    variables: problem.lp.objective.length,
+    constraints: problem.lp.constraints.length,
+  };
+}
+
+/** The dropdown choices, plus the current size if the generator can't make it (shown, but not pickable). */
+function sizeOptions(choices: number[], current: number) {
+  return [
+    ...choices.map((v) => (
+      <option key={v} value={v}>
+        {v}
+      </option>
+    )),
+    ...(choices.includes(current)
+      ? []
+      : [
+          <option key={current} value={current} disabled>
+            {current}
+          </option>,
+        ]),
+  ];
+}
+
 const startFor = (problem: Problem) =>
   problem.kind === 'two-phase' ? startTwoPhaseTutor(problem.lp) : startTutor(problem.lp);
 
@@ -129,7 +166,7 @@ export function PracticePage() {
   const [initial] = useState(() => {
     const { settings, seed, custom } = readUrl();
     const problem = custom ?? makeProblem(settings, seed);
-    return { settings, problem, tutor: startFor(problem) };
+    return { settings: custom ? settingsLike(custom) : settings, problem, tutor: startFor(problem) };
   });
   const [settings, setSettings] = useState<Settings>(initial.settings);
   const [problem, setProblem] = useState<Problem>(initial.problem);
@@ -161,7 +198,12 @@ export function PracticePage() {
     setLastSuccess(successMessage);
   }
 
-  function newProblem(nextSettings: Settings = settings) {
+  function newProblem(requested: Settings = settings) {
+    const nextSettings: Settings = {
+      ...requested,
+      variables: closest(requested.variables, VARIABLE_CHOICES),
+      constraints: closest(requested.constraints, CONSTRAINT_CHOICES),
+    };
     const p = makeProblem(nextSettings);
     setSettings(nextSettings);
     setProblem(p);
@@ -173,6 +215,7 @@ export function PracticePage() {
     const p: Problem = { seed: null, lp, kind };
     saveCustomInUrl(lp);
     setProblem(p);
+    setSettings(settingsLike(p));
     setEditing(false);
     goTo(startFor(p), null);
   }
@@ -473,8 +516,7 @@ export function PracticePage() {
             value={settings.variables}
             onChange={(e) => newProblem({ ...settings, variables: Number(e.target.value) })}
           >
-            <option value={2}>2</option>
-            <option value={3}>3</option>
+            {sizeOptions(VARIABLE_CHOICES, settings.variables)}
           </select>
         </label>
         <label className="field">
@@ -483,9 +525,7 @@ export function PracticePage() {
             value={settings.constraints}
             onChange={(e) => newProblem({ ...settings, constraints: Number(e.target.value) })}
           >
-            <option value={2}>2</option>
-            <option value={3}>3</option>
-            <option value={4}>4</option>
+            {sizeOptions(CONSTRAINT_CHOICES, settings.constraints)}
           </select>
         </label>
         <div className="controls-actions">
