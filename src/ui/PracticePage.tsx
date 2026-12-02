@@ -69,7 +69,7 @@ function readUrl(): { settings: Settings; seed?: number; custom?: Problem } {
     settings: {
       kind: params.get('k') === 't' ? 'two-phase' : 'standard',
       goal: params.get('g') === 'max' ? 'max' : 'min',
-      variables: num('v', [2, 3], 2),
+      variables: num('v', [2, 3], 3),
       constraints: num('c', [2, 3, 4], 3),
     },
     seed: Number.isInteger(seed) && seed > 0 ? seed : undefined,
