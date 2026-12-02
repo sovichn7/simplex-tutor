@@ -124,7 +124,7 @@ describe('encodeLP / decodeLP', () => {
   });
 
   it('rejects text that is not a problem', () => {
-    for (const bad of ['', '1,2', '1,2;3<=4', '1,2;3,4<5', 'a,b;1,1<=2', '1,2;3,4<=']) {
+    for (const bad of ['', '1,2', '1,2;3<=4', '1,2;3,4<5', 'a,b;1,1<=2', '1,2;3,4<=', 'max:1,1;0,0<=1']) {
       expect(decodeLP(bad)).toBeNull();
     }
   });

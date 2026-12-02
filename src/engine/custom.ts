@@ -127,6 +127,7 @@ export function decodeLP(text: string): LinearProgram | null {
     const coefficients = numbers(m[1]);
     const rhs = Fraction.parse(m[3]);
     if (!coefficients || coefficients.length !== objective.length || !rhs) return null;
+    if (coefficients.every((v) => v.isZero())) return null; // the editor turns these away too
     constraints.push({ coefficients, sense: m[2] as Sense, rhs });
   }
   if (constraints.length > MAX_CONSTRAINTS) return null;
