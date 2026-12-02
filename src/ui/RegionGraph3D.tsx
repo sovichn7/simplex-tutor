@@ -32,10 +32,12 @@ interface Props {
   x0?: Fraction;
 }
 
-const W = 440;
-const H = 360;
-const CENTER: [number, number] = [W / 2, H / 2 + 6];
+// The picture is sized to what the drawing can reach from any angle: the axis labels stay within 0.86 box
+// units of the center sideways and 1.0 up or down, so the frame hugs that and the graph fills its card.
 const SCALE = 168;
+const W = 344;
+const H = 370;
+const CENTER: [number, number] = [W / 2, H / 2 + 2];
 const STEP = Math.PI / 12; // 15° per button press or arrow key
 const CONE_R = 0.15; // length of each cone's edges, in box units (about 25 pixels)
 
