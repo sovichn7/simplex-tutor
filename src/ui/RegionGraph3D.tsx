@@ -11,12 +11,13 @@ import {
   improvingDirection3,
   isFeasible3,
   objectiveAt3,
+  outwardNormals3,
   type PathPoint3,
   type Vec3,
 } from '../engine/geometry3d';
 import type { LinearProgram } from '../engine/problem';
 import { MathText, Var } from './MathText';
-import { clampPitch, DEFAULT_CAMERA, project, projectDirection, type Camera } from './projection3d';
+import { clampPitch, convexHull2, DEFAULT_CAMERA, project, projectDirection, type Camera } from './projection3d';
 import { svgMath } from './svgMath';
 
 interface Props {
@@ -36,6 +37,7 @@ const H = 360;
 const CENTER: [number, number] = [W / 2, H / 2 + 6];
 const SCALE = 168;
 const STEP = Math.PI / 12; // 15° per button press or arrow key
+const CONE_R = 0.15; // length of each cone's edges, in box units (about 25 pixels)
 
 const num = (f: Fraction) => Number(f.num) / Number(f.den);
 /** Numbers as shown, with a true minus sign. */
@@ -82,6 +84,28 @@ export function RegionGraph3D({ lp, path, twoPhase = false, phase, x0 }: Props) 
       arrow = [s.x, s.y, s.x + dx * 46, s.y + dy * 46];
     }
   }
+
+  // Normal cones: at each corner, the outward normals of its tight planes, each drawn CONE_R long. A normal
+  // scales by the axis sizes like the improving direction does, so the arrow lies in the drawn cone exactly
+  // when it lies in the true one. The cone is drawn as the outline of the apex and the normals' tips.
+  const sameAs = (p: Vec3, q: Vec3) => p.every((v, i) => v.equals(q[i]));
+  const cones = corners
+    .filter((c) => c.real)
+    .flatMap((c) => {
+      const u = unit(c.point);
+      const apex = P(u);
+      const tips = outwardNormals3(lp, c.point).flatMap((n) => {
+        const d = [num(n[0]) * M[0], num(n[1]) * M[1], num(n[2]) * M[2]];
+        const len = Math.hypot(d[0], d[1], d[2]);
+        if (len === 0) return [];
+        const t = P([u[0] + (d[0] / len) * CONE_R, u[1] + (d[1] / len) * CONE_R, u[2] + (d[2] / len) * CONE_R]);
+        return [[t.x, t.y] as [number, number]];
+      });
+      if (tips.length === 0) return [];
+      const outline = convexHull2([[apex.x, apex.y], ...tips]);
+      const isCurrent = current !== undefined && sameAs(current.point, c.point);
+      return [{ apex, tips, outline, isCurrent }];
+    });
 
   // The view box's 12 edges, faint, to help the eye judge depth.
   const cubeEdges: [number[], number[]][] = [];
@@ -266,6 +290,16 @@ export function RegionGraph3D({ lp, path, twoPhase = false, phase, x0 }: Props) 
           </text>
         ))}
 
+        {/* normal cones: a corner is optimal when the improving arrow points into its cone */}
+        {cones.map((c, k) => (
+          <g key={`cone${k}`} className={c.isCurrent ? 'rg-cone rg-cone-current' : 'rg-cone'}>
+            {c.outline.length >= 3 && <polygon points={c.outline.map((p) => p.join(',')).join(' ')} />}
+            {c.tips.map((t, j) => (
+              <line key={j} className="rg3-cone-ray" x1={c.apex.x} y1={c.apex.y} x2={t[0]} y2={t[1]} />
+            ))}
+          </g>
+        ))}
+
         {/* corners of the region */}
         {corners
           .filter((c) => c.real)
@@ -394,11 +428,25 @@ export function RegionGraph3D({ lp, path, twoPhase = false, phase, x0 }: Props) 
             the point is feasible.
           </span>
         )}
+        {cones.length > 0 && (
+          <span>
+            The small cone at each extreme point is its normal cone: all nonnegative combinations of the outward
+            normals of the constraint planes that are active (tight) there. A BFS is optimal exactly when the
+            improving direction, {lp.goal === 'max' ? '' : '−'}
+            <var className="math-var">c</var> for a {lp.goal === 'max' ? 'max' : 'min'} problem, lies in its
+            normal cone. The arrow at the current BFS shows that direction.
+          </span>
+        )}
         {region.cutOff && <span>The region goes on past the edge of the box (the dashed edges).</span>}
         <span className="rg-key">
           <span className="rg-key-item">
             <span className="rg-swatch rg-swatch-current" aria-hidden="true" /> {inPhase1 ? 'current point' : 'current BFS'}
           </span>
+          {cones.length > 0 && (
+            <span className="rg-key-item">
+              <span className="rg-swatch rg-swatch-cone" aria-hidden="true" /> normal cone
+            </span>
+          )}
           {twoPhase && (
             <span className="rg-key-item">
               <span className="rg-swatch rg-swatch-p1" aria-hidden="true" /> Phase I path

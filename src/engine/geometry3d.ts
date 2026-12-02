@@ -245,6 +245,72 @@ export function improvingDirection3(lp: LinearProgram): Vec3 {
   return lp.goal === 'max' ? [c1, c2, c3] : [c1.neg(), c2.neg(), c3.neg()];
 }
 
+// ---------- optimality cones (as in 2D) ----------
+//
+// At a corner p, the normal cone is spanned by the outward normals of the planes that are tight at p
+// (including the coordinate planes). The corner is optimal exactly when the improving direction lies in it.
+
+/** Outward normals (pointing away from the region) of every constraint and coordinate plane tight at p. */
+export function outwardNormals3(lp: LinearProgram, p: Vec3): Vec3[] {
+  const out: Vec3[] = [];
+  for (const pl of constraintPlanes(lp)) {
+    if (!isTight(pl, p)) continue;
+    const flipped: Vec3 = [pl.a[0].neg(), pl.a[1].neg(), pl.a[2].neg()];
+    // a·x <= c points out along +a; a·x >= c along -a; an equality both ways.
+    if (pl.sense === '<=') out.push(pl.a);
+    else if (pl.sense === '>=') out.push(flipped);
+    else out.push(pl.a, flipped);
+  }
+  return out.filter((n) => !n.every((v) => v.isZero()));
+}
+
+const cross = (a: Vec3, b: Vec3): Vec3 => [
+  a[1].mul(b[2]).sub(a[2].mul(b[1])),
+  a[2].mul(b[0]).sub(a[0].mul(b[2])),
+  a[0].mul(b[1]).sub(a[1].mul(b[0])),
+];
+const isZeroVec = (v: Vec3) => v.every((x) => x.isZero());
+
+/**
+ * Is d a nonnegative combination of the generators? Exact. If it is, it is one of at most three
+ * independent generators (Carathéodory), so checking single generators, pairs and triples is enough.
+ */
+export function coneContains3(generators: readonly Vec3[], d: Vec3): boolean {
+  if (isZeroVec(d)) return true;
+  const g = generators;
+  for (const a of g) if (isZeroVec(cross(a, d)) && dot(a, d).isPositive()) return true;
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      const n = cross(g[i], g[j]);
+      if (isZeroVec(n) || !dot(n, d).isZero()) continue; // dependent pair, or d not in their plane
+      // d = s·g_i + t·g_j: cross both sides with g_j and with g_i, then compare with n = g_i × g_j.
+      const nn = dot(n, n);
+      const s = dot(cross(d, g[j]), n).div(nn);
+      const t = dot(cross(g[i], d), n).div(nn);
+      if (!s.isNegative() && !t.isNegative()) return true;
+    }
+  }
+  for (let i = 0; i < g.length; i++) {
+    for (let j = i + 1; j < g.length; j++) {
+      for (let k = j + 1; k < g.length; k++) {
+        const det = dot(g[i], cross(g[j], g[k]));
+        if (det.isZero()) continue;
+        // d = r·g_i + s·g_j + t·g_k (Cramer's rule, written with triple products)
+        const r = dot(d, cross(g[j], g[k])).div(det);
+        const s = dot(g[i], cross(d, g[k])).div(det);
+        const t = dot(g[i], cross(g[j], d)).div(det);
+        if (!r.isNegative() && !s.isNegative() && !t.isNegative()) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Is the corner p optimal? True when the improving direction lies in p's normal cone. */
+export function isOptimalCorner3(lp: LinearProgram, p: Vec3): boolean {
+  return coneContains3(outwardNormals3(lp, p), improvingDirection3(lp));
+}
+
 /** A point on the simplex path in 3D, read from one finished tableau. Same rules as the 2D simplexPath. */
 export interface PathPoint3 {
   point: Vec3;

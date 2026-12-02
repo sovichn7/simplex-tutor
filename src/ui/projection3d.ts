@@ -55,3 +55,21 @@ export function projectDirection(
 }
 
 export const clampPitch = (p: number) => Math.min(PITCH_MAX, Math.max(PITCH_MIN, p));
+
+/** The convex hull of screen points, in order around its outline (Andrew's monotone chain). */
+export function convexHull2(points: readonly [number, number][]): [number, number][] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const turn = (o: [number, number], a: [number, number], b: [number, number]) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (pts: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const q of pts) {
+      while (h.length >= 2 && turn(h[h.length - 2], h[h.length - 1], q) <= 1e-9) h.pop();
+      h.push(q);
+    }
+    h.pop();
+    return h;
+  };
+  return [...half(p), ...half([...p].reverse())];
+}

@@ -6,6 +6,7 @@ import { solve } from './tableau';
 import { solveTwoPhase } from './twoPhase';
 import {
   chooseView3,
+  coneContains3,
   constraintPlanes,
   extremePoints3,
   fineCeilExact,
@@ -13,7 +14,9 @@ import {
   improvingDirection3,
   intersect3,
   isFeasible3,
+  isOptimalCorner3,
   objectiveAt3,
+  outwardNormals3,
   simplexPath3,
   type Vec3,
 } from './geometry3d';
@@ -164,4 +167,48 @@ describe('generated 3-variable problems', () => {
     // Phase I ends at a feasible corner.
     expect(isFeasible3(p.lp, path.filter((q) => q.phase === 1).at(-1)!.point)).toBe(true);
   });
+});
+
+describe('optimality cones in 3D', () => {
+  it('outward normals at a corner of the cube: its three faces, pointing out', () => {
+    expect(show(outwardNormals3(cube, v(1, 1, 0)))).toEqual(show([v(1, 0, 0), v(0, 1, 0), v(0, 0, -1)]));
+    expect(outwardNormals3(cube, v('0.5', '0.5', '0.5'))).toEqual([]);
+  });
+
+  it('an equality plane gives both normals', () => {
+    const lp = makeLP([1, 1, 1], [[[1, 1, 1], '=', 1]]);
+    expect(show(outwardNormals3(lp, v(1, 0, 0)))).toEqual(show([v(1, 1, 1), v(-1, -1, -1), v(0, -1, 0), v(0, 0, -1)]));
+  });
+
+  it('coneContains3: one generator, a pair, a triple, and outside', () => {
+    const gens = [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)];
+    expect(coneContains3(gens, v(2, 0, 0))).toBe(true);
+    expect(coneContains3(gens, v(2, 3, 0))).toBe(true);
+    expect(coneContains3(gens, v(1, 2, 3))).toBe(true);
+    expect(coneContains3(gens, v(1, -2, 3))).toBe(false);
+    expect(coneContains3(gens, v(0, 0, 0))).toBe(true);
+    expect(coneContains3([v(1, 0, 0)], v(-1, 0, 0))).toBe(false);
+    expect(coneContains3([v(1, 0, 0), v(0, 1, 0)], v(1, 1, 1))).toBe(false); // off their plane
+    expect(coneContains3([v(1, 1, 0), v(1, -1, 0)], v(3, 1, 0))).toBe(true); // 2·(1,1,0) + 1·(1,-1,0)
+  });
+
+  it('only the optimal corner of the tetrahedron has the improving direction in its cone', () => {
+    const optimal = extremePoints3(tetra).filter((p) => isOptimalCorner3(tetra, p));
+    expect(show(optimal)).toEqual(['(0, 0, 1)']);
+  });
+
+  it.each(Array.from({ length: 10 }, (_, i) => i + 1))(
+    'seed %i: a corner is optimal by its cone exactly when it has the best objective value',
+    (seed) => {
+      for (const goal of ['min', 'max'] as const) {
+        for (const kind of ['standard', 'two-phase'] as const) {
+          const p = generateProblem({ kind, goal, variables: 3 }, seed);
+          const corners = extremePoints3(p.lp);
+          const values = corners.map((c) => objectiveAt3(p.lp, c));
+          const best = values.reduce((a, b) => ((goal === 'max' ? b.compare(a) > 0 : b.compare(a) < 0) ? b : a));
+          corners.forEach((c, k) => expect(isOptimalCorner3(p.lp, c)).toBe(values[k].equals(best)));
+        }
+      }
+    },
+  );
 });

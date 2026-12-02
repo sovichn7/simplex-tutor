@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clampPitch, project, projectDirection, PITCH_MAX, PITCH_MIN } from './projection3d';
+import { clampPitch, convexHull2, project, projectDirection, PITCH_MAX, PITCH_MIN } from './projection3d';
 
 const C: [number, number] = [200, 150];
 
@@ -41,5 +41,18 @@ describe('clampPitch', () => {
     expect(clampPitch(10)).toBe(PITCH_MAX);
     expect(clampPitch(-10)).toBe(PITCH_MIN);
     expect(clampPitch(0.3)).toBe(0.3);
+  });
+});
+
+describe('convexHull2', () => {
+  it('keeps the outline and drops inside points', () => {
+    const hull = convexHull2([[0, 0], [2, 0], [1, 1], [2, 2], [0, 2], [1, 0]]);
+    expect(hull).toHaveLength(4);
+    expect(hull).not.toContainEqual([1, 1]);
+  });
+
+  it('handles two points and a single point', () => {
+    expect(convexHull2([[0, 0], [1, 1]])).toHaveLength(2);
+    expect(convexHull2([[3, 4]])).toEqual([[3, 4]]);
   });
 });
