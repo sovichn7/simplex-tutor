@@ -23,6 +23,7 @@ import {
   type TutorState,
 } from '../engine/tutor';
 import { simplexPath } from '../engine/geometry';
+import { simplexPath3 } from '../engine/geometry3d';
 import { checkCustomProblem, decodeLP, encodeLP, toCustomInput } from '../engine/custom';
 import { ProblemEditor } from './ProblemEditor';
 import { ProblemView } from './ProblemView';
@@ -30,6 +31,7 @@ import { Confetti } from './Confetti';
 import { MathText, Var } from './MathText';
 import { isSkipValue } from './ratio';
 import { RegionGraph } from './RegionGraph';
+import { RegionGraph3D } from './RegionGraph3D';
 import { TableauGrid, type Status } from './TableauGrid';
 import { OriginalVariablesContext } from './variableKinds';
 
@@ -466,8 +468,9 @@ export function PracticePage() {
 
   const kindLabel = problem.kind === 'two-phase' ? 'Two-phase' : 'Regular';
 
-  // The graph: for problems with 2 variables. The path is the point of each finished tableau.
+  // The graph: 2D for 2 variables, 3D for 3 variables. The path is the point of each finished tableau.
   const showGraph = problem.lp.objective.length === 2;
+  const show3D = problem.lp.objective.length === 3;
   const graphPath = showGraph ? simplexPath(tutor.history) : [];
 
   return (
@@ -561,15 +564,23 @@ export function PracticePage() {
               phase={tp?.phase}
               x0={t.rows[0][rhsIndex(t)]}
             />
+          ) : show3D ? (
+            <RegionGraph3D
+              lp={problem.lp}
+              path={simplexPath3(tutor.history)}
+              twoPhase={!!tp}
+              phase={tp?.phase}
+              x0={t.rows[0][rhsIndex(t)]}
+            />
           ) : (
             <div className="graph-note">
               <p>
-                Only problems with 2 variables are plotted. This one has {problem.lp.objective.length}, so its
-                feasible region can't be drawn on a flat graph.
+                Only problems with 2 or 3 variables are plotted. This one has {problem.lp.objective.length}, so its
+                feasible region can't be drawn.
               </p>
               <p>
-                To see the graph, choose <strong>Variables: 2</strong> and press <strong>New problem</strong>, or
-                make your own 2-variable problem.
+                To see a graph, choose <strong>Variables: 2</strong> or <strong>3</strong> and press{' '}
+                <strong>New problem</strong>, or make your own problem with 2 or 3 variables.
               </p>
             </div>
           )}
